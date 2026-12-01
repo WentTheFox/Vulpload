@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Domain;
+use App\Services\CloudflareClient;
 use App\Services\Domains;
 use App\Services\DomainVerifier;
 use App\Support\Response;
@@ -29,6 +30,11 @@ class DomainsController extends Controller
             'misconfigured' => $domain->isMisconfigured(),
             'misconfigured_at' => $domain->misconfigured_at?->toIso8601String(),
             'failed_checks' => $domain->failed_checks,
+            // The token is write-only: what is shown is only whether there is one, never the token
+            'cloudflare_configured' => $domain->hasCloudflare(),
+            'cloudflare_zone_id' => $domain->cloudflare_zone_id,
+            'cloudflare_last_purged_at' => $domain->cloudflare_last_purged_at?->toIso8601String(),
+            'cloudflare_last_error' => $domain->cloudflare_last_error,
         ];
     }
 
@@ -70,6 +76,57 @@ class DomainsController extends Controller
         } catch (LockTimeoutException) {
             return Response::fail(__('domains.check-running'));
         }
+    }
+
+    /** Sets the Cloudflare zone and token used to purge the domain's deleted images from the cache. A blank token keeps the current one. */
+    public function saveCloudflare(Request $request, string $id)
+    {
+        $domain = Domain::findOrFail($id);
+        $data = $request->validate([
+            'zone_id' => ['required', 'string', 'regex:/^[0-9a-f]{32}$/i'],
+            'api_token' => [filled($domain->cloudflare_api_token) ? 'nullable' : 'required', 'string', 'min:20', 'max:255'],
+        ]);
+
+        $domain->forceFill([
+            'cloudflare_zone_id' => strtolower($data['zone_id']),
+            'cloudflare_api_token' => $data['api_token'] ?? $domain->cloudflare_api_token,
+            // New credentials: what was recorded about the old ones no longer applies
+            'cloudflare_last_purged_at' => null,
+            'cloudflare_last_error' => null,
+        ])->save();
+
+        return Response::done($this->json($domain));
+    }
+
+    public function removeCloudflare(string $id)
+    {
+        $domain = Domain::findOrFail($id);
+        $domain->forceFill([
+            'cloudflare_zone_id' => null, 'cloudflare_api_token' => null,
+            'cloudflare_last_purged_at' => null, 'cloudflare_last_error' => null,
+        ])->save();
+
+        return Response::done($this->json($domain));
+    }
+
+    /**
+     * Purges one URL that does not exist from the zone: harmless, and it proves what matters - the zone ID is right and
+     * the token may purge it (a token with only "Cache Purge" cannot read the zone, so reading it would prove nothing). The
+     * outcome is recorded like a real purge's.
+     */
+    public function testCloudflare(string $id, CloudflareClient $cloudflare)
+    {
+        $domain = Domain::findOrFail($id);
+        if (! $domain->hasCloudflare()) {
+            return Response::fail(__('domains.cloudflare-not-configured'));
+        }
+
+        $result = $cloudflare->purgeFiles($domain->cloudflare_zone_id, $domain->cloudflare_api_token, ["https://{$domain->filesHost()}/.vulpload-purge-test"]);
+        $domain->forceFill($result->succeeded()
+            ? ['cloudflare_last_purged_at' => now(), 'cloudflare_last_error' => null]
+            : ['cloudflare_last_error' => $result->message])->save();
+
+        return Response::done($this->json($domain));
     }
 
     public function destroy(string $id)

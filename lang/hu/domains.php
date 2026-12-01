@@ -9,4 +9,5 @@ return [
     'mail-action' => 'A Domainek oldal megnyitása',
     'mail-outro' => 'Óránként újra ellenőrizzük. Amint a domain működik, a feltöltés magától újraindul, és ugyanerről a hibáról nem küldünk újabb e-mailt.',
     'check-running' => 'Ennek a domainnek az ellenőrzése már folyamatban van. Próbáld újra egy pillanat múlva.',
+    'cloudflare-not-configured' => 'Előbb mentsd el a Cloudflare zóna azonosítóját és az API-tokent.',
 ];

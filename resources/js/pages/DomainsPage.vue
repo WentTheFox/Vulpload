@@ -5,6 +5,7 @@ import { CircleCheck, CircleX, RefreshCw, Trash2 } from '@lucide/vue';
 import type { DomainItem } from '../lib/types';
 import { del, get, post } from '../lib/api';
 import { t } from '../lib/i18n';
+import CloudflareSettings from '../components/CloudflareSettings.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
 import CopyButton from '../components/CopyButton.vue';
 
@@ -113,6 +114,8 @@ onMounted(() => guard(load));
           </tbody>
         </table>
         <p v-if="domain.last_checked_at" class="small text-body-secondary mb-0">{{ t('domain-last-checked', { date: new Date(domain.last_checked_at).toLocaleString() }) }}</p>
+
+        <CloudflareSettings :domain="domain" @updated="(d) => { domains = domains.map((x) => (x.id === d.id ? d : x)); }" />
       </div>
     </div>
 

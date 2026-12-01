@@ -81,6 +81,9 @@ Route::middleware('app.host')->group(function () {
                 Route::get('/domains/data', [DomainsController::class, 'index']);
                 Route::post('/domains', [DomainsController::class, 'store']);
                 Route::post('/domains/{id}/verify', [DomainsController::class, 'verify']);
+                Route::put('/domains/{id}/cloudflare', [DomainsController::class, 'saveCloudflare']);
+                Route::delete('/domains/{id}/cloudflare', [DomainsController::class, 'removeCloudflare']);
+                Route::post('/domains/{id}/cloudflare/test', [DomainsController::class, 'testCloudflare']);
                 Route::delete('/domains/{id}', [DomainsController::class, 'destroy']);
             });
 

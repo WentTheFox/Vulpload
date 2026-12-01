@@ -87,4 +87,8 @@ export interface DomainItem {
   misconfigured: boolean;
   misconfigured_at: string | null;
   failed_checks: number;
+  cloudflare_configured: boolean;
+  cloudflare_zone_id: string | null;
+  cloudflare_last_purged_at: string | null;
+  cloudflare_last_error: string | null;
 }

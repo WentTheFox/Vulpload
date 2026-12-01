@@ -69,6 +69,24 @@ domain equal to the `APP_URL` host gets no row (the dashboard host serves no fil
 without a domain: give their folders one before uploading again. The variables can be removed afterwards. Rolling
 the migration back restores the flag for rows on the secondary domain.
 
+### Cloudflare cache purge
+
+Behind Cloudflare, a deleted image would otherwise be served from the edge until its cached copy expires (shared caches
+are bounded to an hour, `s-maxage=3600`). When a domain has a Cloudflare **zone ID** and **API token**, deleting an upload
+(dashboard, delete URL, or a whole folder) also purges its URLs from Cloudflare's cache. Set them per domain on the
+**Domains** page (token encrypted at rest, never shown again; a blank token field keeps the saved one) and press
+*Test purge* to check them.
+
+- The token needs **Zone → Cache Purge → Purge** on the zone that contains `i.<domain>`; the zone ID is on the zone's
+  Overview page. A domain without both is simply not purged.
+- Per upload the original, the JPEG copy and the thumbnail are purged, each as `https://` and `http://`
+  (Cloudflare caches by full URL): 6 URLs, sent in batches of 30 (`CloudflareClient::MAX_FILES`), grouped per domain.
+- It runs from the queue, drained by the scheduler (so it needs the scheduler, and `QUEUE_CONNECTION=database`; with `sync`
+  it runs inside the request, and failures are only reported). Deleting an image never fails or waits because of Cloudflare:
+  a failed purge is retried with growing pauses (up to 8 attempts over about 8 hours), a rate limit waits as long as
+  Cloudflare asks, and a request Cloudflare rejects (wrong token or zone) is not retried; its reason shows on the Domains
+  page. Failed jobs are kept for a week (`php artisan queue:failed`).
+
 ### TLS
 
 `docker/Caddyfile` is a Caddy configuration that obtains certificates on demand, but only for names the app says it
