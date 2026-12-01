@@ -15,9 +15,16 @@ class DomainsMigrationTest extends TestCase
     // No wrapping transaction: SQLite ignores PRAGMA foreign_keys inside one (see up() below)
     use DatabaseMigrations;
 
-    private function migration(): object
+    private function migration(string $name = '2026_12_02_000001_create_domains_table'): object
     {
-        return require database_path('migrations/2026_12_02_000001_create_domains_table.php');
+        return require database_path("migrations/$name.php");
+    }
+
+    /** Back to before the domains migration: the health columns of the later migration go first, as a rollback does. */
+    private function down(): void
+    {
+        $this->migration('2026_12_02_000002_add_domain_health_columns')->down();
+        $this->migration()->down();
     }
 
     /**
@@ -30,12 +37,13 @@ class DomainsMigrationTest extends TestCase
         Schema::disableForeignKeyConstraints();
         $this->migration()->up();
         Schema::enableForeignKeyConstraints();
+        $this->migration('2026_12_02_000002_add_domain_health_columns')->up(); // the schema the test framework expects (and rolls back)
     }
 
     /** Takes the schema back to before the migration, with one account, two folders and four uploads (two of each kind). */
     private function legacyData(): array
     {
-        $this->migration()->down();
+        $this->down();
         $user = User::create(['name' => 'U', 'email' => 'u@example.com', 'password' => 'secret-password']);
         $rows = [];
         foreach ([false, true] as $secondary) {
@@ -106,7 +114,7 @@ class DomainsMigrationTest extends TestCase
 
     public function test_domains_are_only_created_when_a_row_needs_them(): void
     {
-        $this->migration()->down();
+        $this->down();
         config(['vulpload.legacy_domains' => ['primary' => 'primary.example', 'secondary' => 'second.example']]);
 
         $this->up();
@@ -120,7 +128,7 @@ class DomainsMigrationTest extends TestCase
         config(['app.url' => 'https://app.example.test', 'vulpload.legacy_domains' => ['primary' => 'primary.example', 'secondary' => 'second.example']]);
         $this->up();
 
-        $this->migration()->down();
+        $this->down();
 
         $this->assertTrue((bool) DB::table('uploads')->where('id', $rows['uploads'][1][0])->value('secondary_domain'));
         $this->assertFalse((bool) DB::table('uploads')->where('id', $rows['uploads'][0][0])->value('secondary_domain'));
