@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUuidKey;
+use App\Services\CdnPurge;
 use App\Services\Domains;
 use App\Services\UploadStorage;
 use Carbon\CarbonInterface;
@@ -38,6 +39,12 @@ class Upload extends Model
         'uploaded_by', 'folder_id', 'orig_filename', 'filename', 'delete_key', 'extension', 'mimetype',
         'size', 'additional_size', 'uploaded_at', 'width', 'height', 'domain_id',
     ];
+
+    protected static function booted(): void
+    {
+        // Every way an upload is deleted (dashboard, delete key, folder) goes through here, so one hook covers them all
+        static::deleted(fn (Upload $upload) => app(CdnPurge::class)->forget($upload));
+    }
 
     protected function casts(): array
     {
@@ -104,6 +111,24 @@ class Upload extends Model
     public function hasPreviewFile(): bool
     {
         return app(UploadStorage::class)->exists($this->getFilenames()['preview']);
+    }
+
+    /**
+     * Every public URL this upload can be fetched (and so cached) under on the file host i.<host>: each of the original, the
+     * JPEG copy and the thumbnail, over https and over http (Cloudflare caches by full URL, scheme included).
+     *
+     * @return list<string>
+     */
+    public function cdnUrls(string $host): array
+    {
+        $urls = [];
+        foreach (['https', 'http'] as $scheme) {
+            foreach ($this->getFilenames() as $filename) {
+                $urls[] = "$scheme://i.$host/$filename";
+            }
+        }
+
+        return $urls;
     }
 
     public function isVideo(): bool

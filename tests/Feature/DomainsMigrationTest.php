@@ -23,6 +23,7 @@ class DomainsMigrationTest extends TestCase
     /** Back to before the domains migration: the health columns of the later migration go first, as a rollback does. */
     private function down(): void
     {
+        $this->migration('2026_12_04_000002_add_cloudflare_to_domains_table')->down();
         $this->migration('2026_12_02_000002_add_domain_health_columns')->down();
         $this->migration()->down();
     }
@@ -37,7 +38,9 @@ class DomainsMigrationTest extends TestCase
         Schema::disableForeignKeyConstraints();
         $this->migration()->up();
         Schema::enableForeignKeyConstraints();
-        $this->migration('2026_12_02_000002_add_domain_health_columns')->up(); // the schema the test framework expects (and rolls back)
+        // The schema the test framework expects (and rolls back)
+        $this->migration('2026_12_02_000002_add_domain_health_columns')->up();
+        $this->migration('2026_12_04_000002_add_cloudflare_to_domains_table')->up();
     }
 
     /** Takes the schema back to before the migration, with one account, two folders and four uploads (two of each kind). */

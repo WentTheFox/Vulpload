@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\CdnPurge;
 use App\Services\Dns\DnsResolver;
 use App\Services\Dns\PhpDnsResolver;
 use App\Services\Domains;
@@ -16,6 +17,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Domains::class);
+        $this->app->singleton(CdnPurge::class);
         $this->app->bind(DnsResolver::class, PhpDnsResolver::class);
     }
 

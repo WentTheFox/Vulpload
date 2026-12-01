@@ -24,11 +24,11 @@ class Domains
         return $this->appHost();
     }
 
-    /** @return array<string, array{host: string, verified: bool, misconfigured: bool}> every custom domain, by id (cached briefly) */
+    /** @return array<string, array{host: string, verified: bool, misconfigured: bool, cdn: bool}> every custom domain, by id (cached briefly) */
     private function all(): array
     {
         return Cache::remember(Domain::CACHE_KEY, 300, fn () => Domain::query()->get()->mapWithKeys(
-            fn (Domain $d) => [$d->id => ['host' => $d->host, 'verified' => $d->isVerified(), 'misconfigured' => $d->isMisconfigured()]]
+            fn (Domain $d) => [$d->id => ['host' => $d->host, 'verified' => $d->isVerified(), 'misconfigured' => $d->isMisconfigured(), 'cdn' => $d->hasCloudflare()]]
         )->all());
     }
 
@@ -53,6 +53,17 @@ class Domains
         $domain = $domainId !== null ? ($this->all()[$domainId] ?? null) : null;
 
         return $domain !== null && $domain['verified'] && $domain['misconfigured'];
+    }
+
+    /**
+     * The host whose file host (i.<host>) has to be purged from Cloudflare when a file of this domain is deleted, or null
+     * when the domain has no Cloudflare credentials. Its own host, verified or not: that is where the file was served.
+     */
+    public function cdnHost(?string $domainId): ?string
+    {
+        $domain = $domainId !== null ? ($this->all()[$domainId] ?? null) : null;
+
+        return $domain !== null && $domain['cdn'] ? $domain['host'] : null;
     }
 
     /** The host a domain id stands for; the default domain for null, an unknown id or one that is no longer verified. */

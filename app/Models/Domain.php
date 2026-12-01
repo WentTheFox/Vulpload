@@ -24,6 +24,10 @@ use Illuminate\Support\Str;
  * @property int $failed_checks Consecutive failed probes
  * @property CarbonInterface|null $misconfigured_at Set after enough consecutive failed probes; uploads to the domain are refused while it is
  * @property CarbonInterface|null $notified_at When the owner was told about the current outage (once per outage)
+ * @property string|null $cloudflare_zone_id Zone of the file host; with the token, what lets deleted images be purged from Cloudflare's cache
+ * @property string|null $cloudflare_api_token Encrypted at rest, never sent to the browser
+ * @property CarbonInterface|null $cloudflare_last_purged_at
+ * @property string|null $cloudflare_last_error Why the last purge did not work
  */
 class Domain extends Model
 {
@@ -31,13 +35,17 @@ class Domain extends Model
 
     public const CACHE_KEY = 'vulpload.domains';
 
-    protected $fillable = ['host', 'verification_token', 'created_by', 'verified_at', 'last_checked_at', 'last_check', 'failed_checks', 'misconfigured_at', 'notified_at'];
+    protected $fillable = ['host', 'verification_token', 'created_by', 'verified_at', 'last_checked_at', 'last_check', 'failed_checks', 'misconfigured_at', 'notified_at',
+        'cloudflare_zone_id', 'cloudflare_api_token', 'cloudflare_last_purged_at', 'cloudflare_last_error'];
+
+    protected $hidden = ['cloudflare_api_token'];
 
     protected function casts(): array
     {
         return [
             'verified_at' => 'datetime', 'last_checked_at' => 'datetime', 'last_check' => 'array',
             'misconfigured_at' => 'datetime', 'notified_at' => 'datetime', 'failed_checks' => 'int',
+            'cloudflare_api_token' => 'encrypted', 'cloudflare_last_purged_at' => 'datetime',
         ];
     }
 
@@ -52,6 +60,12 @@ class Domain extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Whether deleted images of this domain are purged from Cloudflare's cache. */
+    public function hasCloudflare(): bool
+    {
+        return filled($this->cloudflare_zone_id) && filled($this->cloudflare_api_token);
     }
 
     public function isMisconfigured(): bool
