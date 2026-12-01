@@ -5,6 +5,7 @@ use App\Http\Controllers\AppController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\DomainsController;
 use App\Http\Controllers\PublicSharedFolderController;
 use App\Http\Controllers\UploadFoldersController;
 use App\Http\Controllers\UploadsController;
@@ -54,6 +55,7 @@ Route::middleware('app.host')->group(function () {
         // The Vue app; client-side routes all get the same shell
         Route::get('/uploads', [AppController::class, 'shell'])->name('app');
         Route::get('/account', [AppController::class, 'shell']);
+        Route::get('/domains', [AppController::class, 'shell'])->middleware('admin');
 
         Route::middleware('throttle:mutations')->group(function () {
             Route::get('/uploads/list', [UploadsController::class, 'list']);
@@ -69,6 +71,13 @@ Route::middleware('app.host')->group(function () {
             Route::post('/uploads/folders/{id}/share', [UploadFoldersController::class, 'share']);
             Route::put('/uploads/folders/{id}/share/lang', [UploadFoldersController::class, 'shareLang']);
             Route::delete('/uploads/folders/{id}/share', [UploadFoldersController::class, 'unshare']);
+
+            Route::middleware('admin')->group(function () {
+                Route::get('/domains/data', [DomainsController::class, 'index']);
+                Route::post('/domains', [DomainsController::class, 'store']);
+                Route::post('/domains/{id}/verify', [DomainsController::class, 'verify']);
+                Route::delete('/domains/{id}', [DomainsController::class, 'destroy']);
+            });
 
             Route::get('/account/data', [AccountController::class, 'show']);
             Route::put('/account/profile', [AccountController::class, 'profile']);

@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Domain;
+use App\Services\Domains;
+use App\Services\DomainVerifier;
+use App\Support\Response;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Custom domains: admins add them and check that their DNS points at this instance. */
+class DomainsController extends Controller
+{
+    public function __construct(private readonly Domains $domains) {}
+
+    private function json(Domain $domain): array
+    {
+        return [
+            'id' => $domain->id,
+            'host' => $domain->host,
+            'files_host' => $domain->filesHost(),
+            'verified' => $domain->isVerified(),
+            'verified_at' => $domain->verified_at?->toIso8601String(),
+            'last_checked_at' => $domain->last_checked_at?->toIso8601String(),
+            'checks' => $domain->last_check ?? [],
+            'in_use' => $domain->isInUse(),
+        ];
+    }
+
+    public function index()
+    {
+        return Response::done([
+            'target' => $this->domains->cnameTarget(),
+            'domains' => Domain::orderBy('host')->get()->map(fn (Domain $d) => $this->json($d))->values(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $request->merge(['host' => strtolower(trim((string) $request->input('host')))]);
+        $data = $request->validate([
+            'host' => [
+                'required', 'string', 'max:253',
+                // A hostname with at least one dot: no scheme, port or path, and no wildcard
+                'regex:/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/',
+                Rule::unique('domains', 'host'),
+                // The instance's own host is the default domain, and `i.` is reserved for the file host
+                Rule::notIn([$this->domains->appHost()]),
+                'not_regex:/^i\./',
+            ],
+        ]);
+
+        $domain = Domain::create(['host' => $data['host']]);
+
+        return Response::done($this->json($domain));
+    }
+
+    // The verifier comes in as a method argument: controller instances are reused, and it holds the DNS resolver
+    public function verify(string $id, DomainVerifier $verifier)
+    {
+        $domain = Domain::findOrFail($id);
+
+        return Response::done($this->json($verifier->verify($domain)));
+    }
+
+    public function destroy(string $id)
+    {
+        $domain = Domain::findOrFail($id);
+        if ($domain->isInUse()) {
+            return Response::fail(__('domains.in-use'));
+        }
+        $domain->delete();
+
+        return Response::done();
+    }
+}

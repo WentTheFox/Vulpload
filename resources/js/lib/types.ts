@@ -68,3 +68,20 @@ export interface PasskeyItem {
   created_at: string | null;
   last_used_at: string | null;
 }
+
+export interface DomainCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface DomainItem {
+  id: string;
+  host: string;
+  files_host: string;
+  verified: boolean;
+  verified_at: string | null;
+  last_checked_at: string | null;
+  checks: DomainCheck[];
+  in_use: boolean;
+}

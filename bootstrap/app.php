@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureAppHost;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrustHosts;
@@ -17,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->use([TrustHosts::class]);
         $middleware->web(append: [SetLocale::class]);
-        $middleware->alias(['app.host' => EnsureAppHost::class]);
+        $middleware->alias(['app.host' => EnsureAppHost::class, 'admin' => EnsureAdmin::class]);
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
