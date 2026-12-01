@@ -98,7 +98,7 @@ class CloudflareSettingsTest extends TestCase
         $this->postJson("/domains/{$this->domain->id}/cloudflare/test")->assertOk()
             ->assertJsonPath('cloudflare_last_error', null)->assertJson(fn ($json) => $json->whereNot('cloudflare_last_purged_at', null)->etc());
         Http::assertSent(fn ($request) => $request->url() === 'https://api.cloudflare.com/client/v4/zones/'.self::ZONE.'/purge_cache'
-            && $request->data() === ['files' => ['https://i.shop.example.com/.vulpload-purge-test']]
+            && $request->data() === ['files' => ['https://shop.example.com/.vulpload-purge-test']]
             && $request->header('Authorization') === ['Bearer '.self::TOKEN]);
 
         $answer = Http::response(['success' => false, 'errors' => [['code' => 9109, 'message' => 'Invalid access token']]], 403);

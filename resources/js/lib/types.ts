@@ -78,7 +78,7 @@ export interface DomainCheck {
 export interface DomainItem {
   id: string;
   host: string;
-  files_host: string;
+  aliases: string[];
   verified: boolean;
   verified_at: string | null;
   last_checked_at: string | null;

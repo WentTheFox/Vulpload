@@ -28,7 +28,7 @@ class DomainProbesTest extends TestCase
         parent::setUp();
         $this->admin = User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password', 'is_admin' => true, 'lang' => 'hu']);
         // Public addresses, so the verifier is willing to contact the names
-        $this->app->instance(DnsResolver::class, new FakeDns(addresses: ['shop.example.com' => ['203.0.113.7'], 'i.shop.example.com' => ['203.0.113.7']]));
+        $this->app->instance(DnsResolver::class, new FakeDns(addresses: ['shop.example.com' => ['203.0.113.7'], 'shop.example.com' => ['203.0.113.7']]));
     }
 
     private function domain(array $attributes = []): Domain
@@ -171,14 +171,14 @@ class DomainProbesTest extends TestCase
     {
         $domain = $this->domain(['failed_checks' => 3, 'last_check' => [
             ['name' => 'shop.example.com', 'ok' => true, 'detail' => 'ok'],
-            ['name' => 'i.shop.example.com', 'ok' => false, 'detail' => 'is not reachable'],
+            ['name' => 'shop.example.com', 'ok' => false, 'detail' => 'is not reachable'],
         ]]);
 
         $mail = (new DomainStoppedWorking($domain))->toMail($this->admin);
         $text = $mail->render()->toHtml();
 
         $this->assertStringContainsString('shop.example.com', $mail->subject);
-        $this->assertStringContainsString('i.shop.example.com: is not reachable', $text);
+        $this->assertStringContainsString('shop.example.com: is not reachable', $text);
         $this->assertStringNotContainsString('shop.example.com: ok', $text);
         $this->assertSame('hu', $this->admin->preferredLocale());
     }

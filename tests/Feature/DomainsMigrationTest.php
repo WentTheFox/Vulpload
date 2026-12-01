@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Domain;
 use App\Models\User;
+use App\Services\Domains;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -15,6 +18,8 @@ class DomainsMigrationTest extends TestCase
     // No wrapping transaction: SQLite ignores PRAGMA foreign_keys inside one (see up() below)
     use DatabaseMigrations;
 
+    private const ALIASES = '2026_12_04_000003_domains_serve_on_their_own_host';
+
     private function migration(string $name = '2026_12_02_000001_create_domains_table'): object
     {
         return require database_path("migrations/$name.php");
@@ -23,6 +28,9 @@ class DomainsMigrationTest extends TestCase
     /** Back to before the domains migration: the health columns of the later migration go first, as a rollback does. */
     private function down(): void
     {
+        if (Schema::hasColumn('domains', 'aliases')) {
+            $this->migration(self::ALIASES)->down();
+        }
         $this->migration('2026_12_04_000002_add_cloudflare_to_domains_table')->down();
         $this->migration('2026_12_02_000002_add_domain_health_columns')->down();
         $this->migration()->down();
@@ -38,9 +46,18 @@ class DomainsMigrationTest extends TestCase
         Schema::disableForeignKeyConstraints();
         $this->migration()->up();
         Schema::enableForeignKeyConstraints();
-        // The schema the test framework expects (and rolls back)
+        // The rest of the schema the test framework expects (and rolls back), except the aliases migration: it renames the hosts
+        // these tests look at (see tearDown, and test_existing_domains_become_their_files_host...)
         $this->migration('2026_12_02_000002_add_domain_health_columns')->up();
         $this->migration('2026_12_04_000002_add_cloudflare_to_domains_table')->up();
+    }
+
+    protected function tearDown(): void
+    {
+        if (! Schema::hasColumn('domains', 'aliases')) {
+            $this->migration(self::ALIASES)->up();
+        }
+        parent::tearDown();
     }
 
     /** Takes the schema back to before the migration, with one account, two folders and four uploads (two of each kind). */
@@ -137,5 +154,54 @@ class DomainsMigrationTest extends TestCase
         $this->assertFalse((bool) DB::table('uploads')->where('id', $rows['uploads'][0][0])->value('secondary_domain'));
         $this->assertTrue((bool) DB::table('upload_folders')->where('id', $rows['folders'][1])->value('secondary_domain'));
         $this->up(); // leave the schema as the test framework expects it
+    }
+
+    private function domainRow(string $host, array $extra = []): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('domains')->insert(['id' => $id, 'host' => $host, 'verification_token' => Str::random(40), 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()] + $extra);
+
+        return $id;
+    }
+
+    public function test_existing_domains_become_their_files_host_and_keep_the_old_name_as_an_alias(): void
+    {
+        $this->migration(self::ALIASES)->down(); // the shape before it: a domain is an apex whose files live on i.<apex>
+        $one = $this->domainRow('example.com');
+        $two = $this->domainRow('files.example.org');
+        $already = $this->domainRow('i.new.example');
+        $taken = $this->domainRow('taken.example');
+        $this->domainRow('i.taken.example'); // the files host of `taken.example` is somebody else's: it cannot be renamed
+
+        $this->migration(self::ALIASES)->up();
+
+        $row = fn (string $id) => DB::table('domains')->where('id', $id)->first();
+        $this->assertSame('i.example.com', $row($one)->host);
+        $this->assertSame(['example.com'], json_decode($row($one)->aliases, true));
+        $this->assertSame('i.files.example.org', $row($two)->host);
+        $this->assertSame(['files.example.org'], json_decode($row($two)->aliases, true));
+        $this->assertSame('i.new.example', $row($already)->host);
+        $this->assertNull($row($already)->aliases);
+        $this->assertSame('taken.example', $row($taken)->host);
+        $this->assertNotNull($row($one)->verified_at, 'a verified domain stays verified: its files host was one of the names that answered');
+
+        // The old name still reaches the domain, and file URLs are the ones they always were
+        Cache::forget(Domain::CACHE_KEY);
+        $this->assertSame($one, app(Domains::class)->idForHost('example.com'));
+        $this->assertSame($one, app(Domains::class)->idForHost('i.example.com'));
+        $this->assertSame('https://i.example.com', app(Domains::class)->imageHost($one));
+    }
+
+    public function test_the_conversion_can_be_rolled_back(): void
+    {
+        $this->migration(self::ALIASES)->down();
+        $id = $this->domainRow('example.com');
+        $this->migration(self::ALIASES)->up();
+        $this->assertSame('i.example.com', DB::table('domains')->where('id', $id)->value('host'));
+
+        $this->migration(self::ALIASES)->down();
+
+        $this->assertSame('example.com', DB::table('domains')->where('id', $id)->value('host'));
+        $this->migration(self::ALIASES)->up(); // the schema the framework expects
     }
 }

@@ -54,8 +54,8 @@ class CloudflarePurgeTest extends TestCase
     private function expectedUrls(string $host, string $filename): array
     {
         return [
-            "https://i.$host/$filename.png", "https://i.$host/$filename.jpg", "https://i.$host/{$filename}p.png",
-            "http://i.$host/$filename.png", "http://i.$host/$filename.jpg", "http://i.$host/{$filename}p.png",
+            "https://$host/$filename.png", "https://$host/$filename.jpg", "https://$host/{$filename}p.png",
+            "http://$host/$filename.png", "http://$host/$filename.jpg", "http://$host/{$filename}p.png",
         ];
     }
 
@@ -177,7 +177,7 @@ class CloudflarePurgeTest extends TestCase
 
     // ---- the job
 
-    private function job(Domain $domain, array $urls = ['https://i.shop.example.com/a.png']): PurgeCloudflareCache
+    private function job(Domain $domain, array $urls = ['https://shop.example.com/a.png']): PurgeCloudflareCache
     {
         $job = new PurgeCloudflareCache($domain->id, $urls);
         $job->withFakeQueueInteractions();

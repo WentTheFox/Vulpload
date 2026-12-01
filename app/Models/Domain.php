@@ -11,11 +11,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * A custom domain an admin added. It serves share pages and the upload API on `host` and files on `i.<host>`, once
- * both names answer with this domain's verification token (see App\Services\DomainVerifier).
+ * A custom domain an admin added: ONE hostname (`i.example.com`, `files.example.com`, any subdomain; the apex is not needed) that
+ * serves the files, the share pages (`/s/<token>`) and the upload API, once it answers with this domain's verification token
+ * (see App\Services\DomainVerifier). `aliases` are older names of the same domain (carried over from the time a domain
+ * `example.com` served pages on itself and files on `i.example.com`): they are still answered, so old API URLs, delete URLs
+ * and links keep working, but nothing generates them any more.
  *
  * @property string $id
  * @property string $host
+ * @property list<string>|null $aliases
  * @property string $verification_token
  * @property CarbonInterface|null $verified_at
  * @property CarbonInterface|null $last_checked_at
@@ -35,7 +39,7 @@ class Domain extends Model
 
     public const CACHE_KEY = 'vulpload.domains';
 
-    protected $fillable = ['host', 'verification_token', 'created_by', 'verified_at', 'last_checked_at', 'last_check', 'failed_checks', 'misconfigured_at', 'notified_at',
+    protected $fillable = ['host', 'aliases', 'verification_token', 'created_by', 'verified_at', 'last_checked_at', 'last_check', 'failed_checks', 'misconfigured_at', 'notified_at',
         'cloudflare_zone_id', 'cloudflare_api_token', 'cloudflare_last_purged_at', 'cloudflare_last_error'];
 
     protected $hidden = ['cloudflare_api_token'];
@@ -43,7 +47,7 @@ class Domain extends Model
     protected function casts(): array
     {
         return [
-            'verified_at' => 'datetime', 'last_checked_at' => 'datetime', 'last_check' => 'array',
+            'verified_at' => 'datetime', 'last_checked_at' => 'datetime', 'last_check' => 'array', 'aliases' => 'array',
             'misconfigured_at' => 'datetime', 'notified_at' => 'datetime', 'failed_checks' => 'int',
             'cloudflare_api_token' => 'encrypted', 'cloudflare_last_purged_at' => 'datetime',
         ];
@@ -92,9 +96,9 @@ class Domain extends Model
         return $this->verified_at !== null;
     }
 
-    /** The name the files of this domain are served from. */
-    public function filesHost(): string
+    /** The names this domain answers to besides its host (see the class comment). */
+    public function aliasList(): array
     {
-        return 'i.'.$this->host;
+        return array_values(array_filter((array) $this->aliases));
     }
 }

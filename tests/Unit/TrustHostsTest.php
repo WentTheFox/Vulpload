@@ -27,8 +27,8 @@ class TrustHostsTest extends TestCase
         $this->assertSame('through', $response->getContent());
     }
 
-    public function test_the_trusted_hosts_are_the_app_host_and_its_files_host(): void
+    public function test_the_trusted_hosts_are_the_app_host_alone_without_domains(): void
     {
-        $this->assertSame(['^(i\.)?example\.test$'], app(TrustHosts::class)->hosts());
+        $this->assertSame(['^example\.test$'], app(TrustHosts::class)->hosts());
     }
 }

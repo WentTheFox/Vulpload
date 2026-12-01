@@ -99,7 +99,7 @@ onMounted(() => guard(load));
         <table class="table table-sm align-middle mb-2">
           <thead><tr><th>{{ t('domain-record-name') }}</th><th>{{ t('domain-record-type') }}</th><th>{{ t('domain-record-value') }}</th><th /></tr></thead>
           <tbody>
-            <tr v-for="name in [domain.host, domain.files_host]" :key="name">
+            <tr v-for="name in [domain.host]" :key="name">
               <td><code>{{ name }}</code></td>
               <td>CNAME</td>
               <td><code>{{ target }}</code> <CopyButton :text="target" size="sm" /></td>
@@ -113,6 +113,7 @@ onMounted(() => guard(load));
             </tr>
           </tbody>
         </table>
+        <p v-if="domain.aliases.length" class="small text-body-secondary mb-1">{{ t('domain-aliases', { names: domain.aliases.join(', ') }) }}</p>
         <p v-if="domain.last_checked_at" class="small text-body-secondary mb-0">{{ t('domain-last-checked', { date: new Date(domain.last_checked_at).toLocaleString() }) }}</p>
 
         <CloudflareSettings :domain="domain" @updated="(d) => { domains = domains.map((x) => (x.id === d.id ? d : x)); }" />

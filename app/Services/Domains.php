@@ -6,9 +6,9 @@ use App\Models\Domain;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * The hosts Vulpload serves. The host of APP_URL is the default domain (sign-in, the dashboard, and the default for
- * share links and files); admins can add custom domains, which count once verified. A folder or upload refers to its
- * domain by id, null meaning the default.
+ * The hosts Vulpload serves. The host of APP_URL is only where the dashboard lives; files, share links and the upload API are
+ * served from the custom domains admins add (each ONE hostname, which counts once verified), plus the aliases they carry.
+ * A folder or upload refers to its domain by id.
  */
 class Domains
 {
@@ -24,11 +24,11 @@ class Domains
         return $this->appHost();
     }
 
-    /** @return array<string, array{host: string, verified: bool, misconfigured: bool, cdn: bool}> every custom domain, by id (cached briefly) */
+    /** @return array<string, array{host: string, aliases: list<string>, verified: bool, misconfigured: bool, cdn: bool}> every custom domain, by id (cached briefly) */
     private function all(): array
     {
         return Cache::remember(Domain::CACHE_KEY, 300, fn () => Domain::query()->get()->mapWithKeys(
-            fn (Domain $d) => [$d->id => ['host' => $d->host, 'verified' => $d->isVerified(), 'misconfigured' => $d->isMisconfigured(), 'cdn' => $d->hasCloudflare()]]
+            fn (Domain $d) => [$d->id => ['host' => $d->host, 'aliases' => array_map('strtolower', $d->aliasList()), 'verified' => $d->isVerified(), 'misconfigured' => $d->isMisconfigured(), 'cdn' => $d->hasCloudflare()]]
         )->all());
     }
 
@@ -56,7 +56,7 @@ class Domains
     }
 
     /**
-     * The host whose file host (i.<host>) has to be purged from Cloudflare when a file of this domain is deleted, or null
+     * The host to purge from Cloudflare when a file of this domain is deleted, or null
      * when the domain has no Cloudflare credentials. Its own host, verified or not: that is where the file was served.
      */
     public function cdnHost(?string $domainId): ?string
@@ -74,46 +74,71 @@ class Domains
         return $domain !== null && $domain['verified'] ? $domain['host'] : $this->appHost();
     }
 
-    /** Base URL of the file host (i.<domain>), without a trailing slash. */
+    /** Base URL of the domain (scheme and host), without a trailing slash: files, share links and the API are all served there. */
     public function imageHost(?string $domainId): string
     {
-        return config('vulpload.image_scheme').'://i.'.($this->hostFor($domainId) ?: 'localhost');
+        return config('vulpload.image_scheme').'://'.($this->hostFor($domainId) ?: 'localhost');
     }
 
-    /** The id of the verified custom domain with this host, if there is one. */
+    /** The id of the verified custom domain this host belongs to (its own name or an alias), if there is one. */
     public function idForHost(?string $host): ?string
     {
         $host = strtolower(trim((string) $host));
+        if ($host === '') {
+            return null;
+        }
+        foreach ($this->all() as $id => $domain) {
+            if ($domain['verified'] && ($domain['host'] === $host || in_array($host, $domain['aliases'], true))) {
+                return $id;
+            }
+        }
 
-        return $host === '' ? null : (array_search($host, $this->verified(), true) ?: null);
+        return null;
     }
 
-    /** Whether this is a name Vulpload answers for: the default domain or a verified one, with or without `i.`. */
+    /** Whether this is a name Vulpload answers for: the dashboard host, or a verified domain or one of its aliases. */
     public function isServedHost(string $host): bool
     {
         $host = strtolower($host);
-        $bare = str_starts_with($host, 'i.') ? substr($host, 2) : $host;
 
-        return $host === $this->appHost() || $bare === $this->appHost() || in_array($bare, $this->verified(), true);
+        return $host === $this->appHost() || $this->idForHost($host) !== null;
     }
 
     /**
-     * Whether an admin has added this name (the default domain, or a custom domain verified or not, with or without `i.`).
+     * Whether an admin has added this name (the dashboard host, or a domain or alias, verified or not).
      * Only for the TLS proxy's `ask`: a new domain needs its certificate before it can pass the HTTP check that verifies it.
      */
     public function isKnownHost(string $host): bool
     {
         $host = strtolower($host);
-        $bare = str_starts_with($host, 'i.') ? substr($host, 2) : $host;
+        if ($host === $this->appHost()) {
+            return true;
+        }
+        foreach ($this->all() as $domain) {
+            if ($domain['host'] === $host || in_array($host, $domain['aliases'], true)) {
+                return true;
+            }
+        }
 
-        return $bare === $this->appHost() || in_array($bare, array_column($this->all(), 'host'), true);
+        return false;
     }
 
-    /** Hosts the application answers on (for TrustHosts). */
+    /** Every host that is an alias of some domain: a new domain may not take one of them. */
+    public function aliasHosts(): array
+    {
+        return array_values(array_unique(array_merge(...array_map(fn ($d) => $d['aliases'], array_values($this->all())) ?: [[]])));
+    }
+
+    /** Hosts the application answers on (for TrustHosts): the dashboard host and every verified domain with its aliases. */
     public function trustedHostPatterns(): array
     {
-        $hosts = array_filter([$this->appHost(), ...array_values($this->verified())]);
+        $hosts = [$this->appHost()];
+        foreach ($this->all() as $domain) {
+            if ($domain['verified']) {
+                array_push($hosts, $domain['host'], ...$domain['aliases']);
+            }
+        }
 
-        return array_map(fn (string $host) => '^(i\.)?'.preg_quote($host).'$', $hosts);
+        return array_map(fn (string $host) => '^'.preg_quote($host).'$', array_values(array_unique(array_filter($hosts))));
     }
 }

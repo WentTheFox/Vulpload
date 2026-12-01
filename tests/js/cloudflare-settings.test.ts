@@ -6,7 +6,7 @@ import { setMessages } from '../../resources/js/lib/i18n';
 import type { DomainItem } from '../../resources/js/lib/types';
 
 const domain = (overrides: Partial<DomainItem> = {}): DomainItem => ({
-  id: 'd1', host: 'shop.example.com', files_host: 'i.shop.example.com', verified: true, verified_at: null, last_checked_at: null, checks: [],
+  id: 'd1', host: 'shop.example.com', aliases: [], verified: true, verified_at: null, last_checked_at: null, checks: [],
   in_use: false, misconfigured: false, misconfigured_at: null, failed_checks: 0,
   cloudflare_configured: false, cloudflare_zone_id: null, cloudflare_last_purged_at: null, cloudflare_last_error: null, ...overrides,
 });

@@ -260,7 +260,7 @@ class UploadFoldersTest extends TestCase
         ])->assertOk()->json();
         $this->trackUploadFiles($json);
 
-        $this->assertStringContainsString('https://i.example.org/', $json['full']);
+        $this->assertStringContainsString('https://example.org/', $json['full']);
     }
 
     public function test_upload_by_key_enforces_quota()

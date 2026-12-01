@@ -142,7 +142,9 @@ class ImportLegacyTest extends TestCase
         $this->assertSame(['AbCdEfGhIj.png', 'AbCdEfGhIj.jpg', 'AbCdEfGhIjp.png'], array_values($upload->getFilenames()));
         $this->assertSame('del-1', $upload->delete_key);
         $this->assertSame(1500, $upload->size);
-        $domain = Domain::where('host', 'files.example.org')->firstOrFail();
+        // The source's files lived on i.<host>: that is the domain here, and its old name stays an alias
+        $domain = Domain::where('host', 'i.files.example.org')->firstOrFail();
+        $this->assertSame(['files.example.org'], $domain->aliasList());
         $this->assertTrue($domain->isVerified());
         $this->assertSame($domain->id, $upload->domain_id);
         $this->assertSame($domain->id, UploadFolder::findOrFail('cccccccc-cccc-4ccc-8ccc-cccccccccc01')->domain_id);

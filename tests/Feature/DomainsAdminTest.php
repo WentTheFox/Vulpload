@@ -49,10 +49,17 @@ class DomainsAdminTest extends TestCase
 
         $this->postJson('/domains', ['host' => ' Files.Example.COM '])->assertOk()->assertJsonPath('host', 'files.example.com')->assertJsonPath('verified', false);
 
-        foreach (['files.example.com', 'example.test', 'i.files.example.net', 'https://files.example.net', 'files.example.net/path', 'files.example.net:8080', '*.example.net', 'localhost', 'under_score.example.net', ''] as $bad) {
+        foreach (['files.example.com', 'example.test', 'https://files.example.net', 'files.example.net/path', 'files.example.net:8080', '*.example.net', 'localhost', 'under_score.example.net', ''] as $bad) {
             $this->postJson('/domains', ['host' => $bad])->assertStatus(422);
         }
         $this->assertSame(1, Domain::count());
+
+        // A hostname that starts with `i.` is just a hostname (the usual one: the apex is not needed), but a name that is already
+        // another domain's alias is taken
+        $this->postJson('/domains', ['host' => 'i.files.example.net'])->assertOk()->assertJsonPath('host', 'i.files.example.net');
+        Domain::create(['host' => 'i.legacy.example', 'aliases' => ['legacy.example']]);
+        $this->postJson('/domains', ['host' => 'legacy.example'])->assertStatus(422);
+        $this->assertSame(3, Domain::count());
     }
 
     /** Public addresses for the names of a domain, as the resolver would answer. */
@@ -76,58 +83,53 @@ class DomainsAdminTest extends TestCase
         });
     }
 
-    public function test_a_domain_is_verified_when_both_names_answer_with_its_token(): void
+    public function test_a_domain_is_verified_when_its_hostname_answers_with_its_token(): void
     {
         $this->actingAs($this->user(true));
-        $id = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
-        $token = fn () => Http::response(Domain::findOrFail($id)->verification_token);
-        $this->publicDns('files.example.com', 'i.files.example.com');
+        $id = $this->postJson('/domains', ['host' => 'i.example.com'])->json('id');
+        $token = fn () => Http::response(Domain::findOrFail($id)->verification_token."\n"); // a trailing newline is fine
+        $this->publicDns('i.example.com');
         $path = '/.well-known/vulpload-verification.txt';
 
-        // Nothing answers yet
+        // Nothing answers yet: one name is checked, and only that one (the apex does not matter)
         $this->fakeAnswers([]);
         $result = $this->postJson("/domains/$id/verify")->assertOk()->assertJsonPath('verified', false)->json();
-        $this->assertCount(2, $result['checks']);
+        $this->assertCount(1, $result['checks']);
+        $this->assertSame('i.example.com', $result['checks'][0]['name']);
         $this->assertStringContainsString('HTTP 404', $result['checks'][0]['detail']);
 
-        // Only the page name is set up: not verified, and the file host is what is reported
-        $this->fakeAnswers(['http://files.example.com'.$path => $token]);
-        $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', false)->json();
-        $this->assertTrue($result['checks'][0]['ok']);
-        $this->assertFalse($result['checks'][1]['ok']);
-
-        // Both answer (the token may come with a trailing newline)
-        $this->fakeAnswers(['http://files.example.com'.$path => $token, 'http://i.files.example.com'.$path => fn () => Http::response(Domain::findOrFail($id)->verification_token."\n")]);
+        $this->fakeAnswers(['http://i.example.com'.$path => $token]);
         $this->postJson("/domains/$id/verify")->assertJsonPath('verified', true);
-        $this->assertTrue(app(Domains::class)->isServedHost('i.files.example.com'));
+        $this->assertTrue(app(Domains::class)->isServedHost('i.example.com'));
+        $this->assertFalse(app(Domains::class)->isServedHost('example.com'));
         $verifiedAt = Domain::findOrFail($id)->verified_at;
 
         // A failing recheck shows the problem but does not withdraw the verification: the URLs built from the domain must not flip
         $this->fakeAnswers([]);
         $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', true)->json();
         $this->assertFalse($result['checks'][0]['ok']);
-        $this->assertTrue(app(Domains::class)->isServedHost('files.example.com'));
+        $this->assertTrue(app(Domains::class)->isServedHost('i.example.com'));
         $this->assertEquals($verifiedAt, Domain::findOrFail($id)->verified_at);
     }
 
     public function test_a_redirect_to_https_on_the_same_host_is_followed_but_not_to_another_host(): void
     {
         $this->actingAs($this->user(true));
-        $id = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
-        $token = fn () => Http::response(Domain::findOrFail($id)->verification_token);
-        $this->publicDns('files.example.com', 'i.files.example.com');
+        $same = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
+        $away = $this->postJson('/domains', ['host' => 'moved.example.com'])->json('id');
+        $token = fn (string $id) => fn () => Http::response(Domain::findOrFail($id)->verification_token);
+        $this->publicDns('files.example.com', 'moved.example.com');
         $path = '/.well-known/vulpload-verification.txt';
 
         $this->fakeAnswers([
             'http://files.example.com'.$path => Http::response('', 301, ['Location' => 'https://files.example.com'.$path]),
-            'https://files.example.com'.$path => $token,
-            'http://i.files.example.com'.$path => Http::response('', 302, ['Location' => 'https://elsewhere.example.net'.$path]),
-            'https://elsewhere.example.net'.$path => $token,
+            'https://files.example.com'.$path => $token($same),
+            'http://moved.example.com'.$path => Http::response('', 302, ['Location' => 'https://elsewhere.example.net'.$path]),
+            'https://elsewhere.example.net'.$path => $token($away),
         ]);
-        $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', false)->json();
-        $this->assertTrue($result['checks'][0]['ok']);
-        $this->assertFalse($result['checks'][1]['ok']);
-        $this->assertStringContainsString('another host', $result['checks'][1]['detail']);
+        $this->postJson("/domains/$same/verify")->assertJsonPath('verified', true);
+        $result = $this->postJson("/domains/$away/verify")->assertJsonPath('verified', false)->json();
+        $this->assertStringContainsString('another host', $result['checks'][0]['detail']);
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'elsewhere.example.net'));
     }
 
@@ -135,10 +137,10 @@ class DomainsAdminTest extends TestCase
     {
         $this->actingAs($this->user(true));
         $id = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
-        $this->publicDns('files.example.com', 'i.files.example.com');
+        $this->publicDns('files.example.com');
         $path = '/.well-known/vulpload-verification.txt';
 
-        $this->fakeAnswers(['http://files.example.com'.$path => Http::response('some other token'), 'http://i.files.example.com'.$path => Http::response('<html>parked domain</html>')]);
+        $this->fakeAnswers(['http://files.example.com'.$path => Http::response('<html>parked domain</html>')]);
         $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', false)->json();
         $this->assertStringContainsString('not with this domain', $result['checks'][0]['detail']);
         $this->assertFalse(Domain::findOrFail($id)->isVerified());
@@ -148,31 +150,31 @@ class DomainsAdminTest extends TestCase
     {
         $this->actingAs($this->user(true));
         $id = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
-        $this->dns(new FakeDns([], ['files.example.com' => ['10.0.0.5'], 'i.files.example.com' => ['93.184.216.34', '169.254.169.254']]));
+        $this->dns(new FakeDns([], ['files.example.com' => ['93.184.216.34', '169.254.169.254']]));
         $this->fakeAnswers([]);
 
         $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', false)->json();
         $this->assertStringContainsString('private or reserved', $result['checks'][0]['detail']);
-        $this->assertStringContainsString('private or reserved', $result['checks'][1]['detail']);
         Http::assertNothingSent();
+
+        $this->dns(new FakeDns(['files.example.com' => 'x'], ['files.example.com' => ['10.0.0.5']]));
+        $this->assertStringContainsString('private or reserved', $this->postJson("/domains/$id/verify")->json('checks.0.detail'));
 
         // And a name without any address is reported as that
         $this->dns(new FakeDns);
-        $result = $this->postJson("/domains/$id/verify")->json();
-        $this->assertStringContainsString('no address', $result['checks'][0]['detail']);
+        $this->assertStringContainsString('no address', $this->postJson("/domains/$id/verify")->json('checks.0.detail'));
     }
 
-    public function test_the_verification_file_is_served_on_added_names_only_even_before_they_are_verified(): void
+    public function test_the_verification_file_is_served_on_added_hostnames_only_even_before_they_are_verified(): void
     {
-        $domain = $this->customDomain('pending.example', false);
+        $domain = $this->customDomain('i.pending.example', false);
 
-        foreach (['pending.example', 'i.pending.example'] as $host) {
-            $this->call('GET', "http://$host/.well-known/vulpload-verification.txt")->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
-                ->assertSeeText($domain->verification_token);
+        $this->call('GET', 'http://i.pending.example/.well-known/vulpload-verification.txt')->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertSeeText($domain->verification_token);
+        // Nothing is derived from the hostname: its parent, unknown names and the dashboard host get nothing
+        foreach (['pending.example', 'stranger.example', 'example.test'] as $host) {
+            $this->call('GET', "http://$host/.well-known/vulpload-verification.txt")->assertNotFound();
         }
-        // Unknown names get nothing, and neither does the default domain (it is not a custom domain)
-        $this->call('GET', 'http://stranger.example/.well-known/vulpload-verification.txt')->assertNotFound();
-        $this->call('GET', 'http://example.test/.well-known/vulpload-verification.txt')->assertNotFound();
     }
 
     public function test_every_domain_has_its_own_token(): void

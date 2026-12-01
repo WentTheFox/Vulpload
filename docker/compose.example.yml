@@ -2,7 +2,7 @@
 #   cp .env.example .env   # set APP_KEY, APP_URL, DB_PASSWORD ...
 #   docker compose -f docker/compose.example.yml up -d
 #
-# Custom domains: add them in the app (Domains page, admins only) and point `<domain>` and `i.<domain>` at this host
+# Custom domains: add them in the app (Domains page, admins only) and point the domain's hostname (any subdomain, e.g. `i.<domain>`; the apex is not needed) at this host
 # with a CNAME to the host of APP_URL. Caddy issues the certificates once the domain is verified.
 services:
   caddy:

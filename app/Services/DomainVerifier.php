@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * A domain counts as verified when both of its names, `<host>` (pages and API) and `i.<host>` (files), answer an HTTP
+ * A domain counts as verified when its hostname (which serves files, share pages and the API) answers an HTTP
  * request for /.well-known/vulpload-verification.txt with the domain's own token. That is a round trip through the
  * real path (public DNS, whatever proxy sits in front, the web server), so it holds behind Cloudflare or any other
  * proxy, where comparing DNS records would not. Plain http is tried first, because a certificate for a new domain can
@@ -35,7 +35,7 @@ class DomainVerifier
     {
         return $this->withFreshToken($domain, fn () => array_map(
             fn (string $name) => $this->checkName($name, $domain->verification_token),
-            [$domain->host, $domain->filesHost()],
+            [$domain->host],
         ));
     }
 

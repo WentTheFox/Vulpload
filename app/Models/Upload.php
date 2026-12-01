@@ -124,7 +124,7 @@ class Upload extends Model
         $urls = [];
         foreach (['https', 'http'] as $scheme) {
             foreach ($this->getFilenames() as $filename) {
-                $urls[] = "$scheme://i.$host/$filename";
+                $urls[] = "$scheme://$host/$filename";
             }
         }
 

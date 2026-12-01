@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Domain;
 use App\Models\ImageUploadKey;
 use App\Models\Upload;
 use App\Models\UploadFolder;
@@ -43,8 +44,8 @@ class DomainsTest extends TestCase
 
         // The `domain` parameter picks a verified custom domain
         $custom = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.org/', $custom['full']);
-        $this->assertStringStartsWith('https://i.example.org/', $custom['preview']);
+        $this->assertStringStartsWith('https://example.org/', $custom['full']);
+        $this->assertStringStartsWith('https://example.org/', $custom['preview']);
         $this->assertSame(Domains::class, get_class(app(Domains::class)));
         $this->assertNotNull(Upload::findOrFail($custom['id'])->domain_id);
     }
@@ -79,15 +80,15 @@ class DomainsTest extends TestCase
 
         // Root key in the body, then in the path: both follow the host the request was sent to
         $viaBody = $this->postJson('https://example.org/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.org/', $viaBody['full']);
+        $this->assertStringStartsWith('https://example.org/', $viaBody['full']);
         $viaPath = $this->postJson("https://second.example/api/upload/$key", ['file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.second.example/', $viaPath['full']);
+        $this->assertStringStartsWith('https://second.example/', $viaPath['full']);
         $this->assertSame($second->id, Upload::findOrFail($viaPath['id'])->domain_id);
 
         // The APP_URL host is no domain for files, and an explicit parameter still wins
         $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertStatus(422);
         $explicit = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.org/', $explicit['full']);
+        $this->assertStringStartsWith('https://example.org/', $explicit['full']);
     }
 
     public function test_a_folders_domain_picks_the_host(): void
@@ -100,7 +101,7 @@ class DomainsTest extends TestCase
         $key->save();
 
         $json = $this->postJson("/api/upload/{$key->upload_key}", ['file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.org/', $json['full']);
+        $this->assertStringStartsWith('https://example.org/', $json['full']);
         $this->assertSame($domain->id, Upload::findOrFail($json['id'])->domain_id);
     }
 
@@ -125,7 +126,7 @@ class DomainsTest extends TestCase
         $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
         $folder = $this->sharedFolder($user);
 
-        foreach (['http://example.test', 'http://example.org', 'http://i.example.org'] as $host) {
+        foreach (['http://example.test', 'http://example.org', 'http://example.org'] as $host) {
             // The API serves files from the domain it is called on, so the dashboard host (no domain of its own) has to name one
             $this->postJson("$host/api/upload", ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk();
             $this->get("$host/s/{$folder->share_token}")->assertOk()->assertSee('Trip');
@@ -157,7 +158,7 @@ class DomainsTest extends TestCase
         $this->get('http://example.test/login')->assertOk();
         $this->actingAs($user)->get('http://example.test/uploads')->assertOk();
 
-        foreach (['http://example.org', 'http://i.example.test', 'http://i.example.org'] as $host) {
+        foreach (['http://example.org', 'http://i.example.test', 'http://example.org'] as $host) {
             foreach (['/login', '/register', '/forgot-password', '/uploads', '/account', '/domains'] as $path) {
                 $this->get($host.$path)->assertNotFound();
             }
@@ -175,12 +176,37 @@ class DomainsTest extends TestCase
         $this->customDomain('pending.example', false);
 
         // An unverified domain counts too: its HTTP check may need the https certificate first (the proxy redirects http to it)
-        foreach (['example.test', 'i.example.test', 'example.org', 'i.example.org', 'EXAMPLE.ORG', 'pending.example', 'i.pending.example'] as $host) {
+        foreach (['example.test', 'example.org', 'EXAMPLE.ORG', 'pending.example'] as $host) {
             $this->get("/internal/domain-check?domain=$host")->assertOk();
         }
-        foreach (['evil.example', 'example.org.evil.example', 'i.i.example.org', ''] as $host) {
+        // A domain is its own hostname: nothing is derived from it (no `i.` names), and the dashboard host has no files host either
+        foreach (['evil.example', 'example.org.evil.example', 'i.example.org', 'i.example.test', 'i.pending.example', ''] as $host) {
             $this->get("/internal/domain-check?domain=$host")->assertNotFound();
         }
+    }
+
+    public function test_a_domain_is_one_hostname_and_its_aliases_are_older_names_of_the_same_domain(): void
+    {
+        $user = $this->user();
+        $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
+        $domain = Domain::create(['host' => 'i.example.com', 'aliases' => ['Example.com'], 'verified_at' => now()]);
+        $domains = app(Domains::class);
+
+        // Both names lead to the domain: the alias is answered and trusted, never generated
+        $this->assertSame($domain->id, $domains->idForHost('i.example.com'));
+        $this->assertSame($domain->id, $domains->idForHost('EXAMPLE.com'));
+        $this->assertNull($domains->idForHost('www.example.com'));
+        $this->assertTrue($domains->isServedHost('example.com'));
+        $this->assertTrue($domains->isKnownHost('example.com'));
+        $this->assertTrue(collect($domains->trustedHostPatterns())->contains(fn ($p) => preg_match('{'.$p.'}', 'example.com') === 1));
+
+        // An upload sent to the alias (an old ShareX config) lands on the domain and gets URLs on its hostname
+        $json = $this->postJson('https://example.com/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.example.com/', $json['full']);
+        $this->assertSame($domain->id, Upload::findOrFail($json['id'])->domain_id);
+        // ... and the delete URL it returned, on the alias, still works
+        $this->deleteJson($json['delete_url'])->assertOk();
+        $this->assertNull(Upload::find($json['id']));
     }
 
     public function test_only_verified_domains_are_trusted_hosts(): void
@@ -191,10 +217,10 @@ class DomainsTest extends TestCase
         $matches = fn (string $host) => collect(app(Domains::class)->trustedHostPatterns())
             ->contains(fn ($p) => preg_match('{'.$p.'}i', $host) === 1);
 
-        foreach (['example.test', 'i.example.test', 'example.org', 'i.example.org'] as $host) {
+        foreach (['example.test', 'example.org'] as $host) {
             $this->assertTrue($matches($host), $host);
         }
-        foreach (['pending.example', 'example.test.evil.example', 'evil.example', 'www.example.org'] as $host) {
+        foreach (['i.example.test', 'i.example.org', 'pending.example', 'example.test.evil.example', 'evil.example', 'www.example.org'] as $host) {
             $this->assertFalse($matches($host), $host);
         }
     }

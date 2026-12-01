@@ -16,18 +16,19 @@ folders, and share a folder through a secret link with a gallery page, zip downl
 | `POST` | `/api/upload/{key}` | `file`; the key is the account's root key or a folder's key (the file lands in that folder) |
 | `DELETE` | `/api/upload/{deleteKey}` | The `delete_url` from the upload response; no other auth |
 
-Throttled to 400 requests/minute. These paths and the file URLs (`https://i.<domain>/{name}.{ext}`, `.jpg`, `p.png`) are stable.
+Throttled to 400 requests/minute. These paths and the file URLs (`https://<domain>/{name}.{ext}`, `.jpg`, `p.png`) are stable.
 
 ## Domains
 
 | Host | Serves |
 |---|---|
 | the `APP_URL` host | sign-in, dashboard, account and passkeys, `/health`. **Not** a domain for files or share links: there is no default domain |
-| a custom domain `<domain>` | `/s/*` share pages and `/api/upload*` |
-| `i.<domain>`, for every custom domain | the uploaded files, static, straight from the uploads volume (`docker/nginx.conf`) |
+| a custom domain (one hostname, e.g. `i.example.com` or `files.example.com`) | the uploaded files, the `/s/*` share pages and `/api/upload*`, all on that one name |
 
-Sign-in is offered on the `APP_URL` host only; everywhere else anything except share links, the upload API, `/health`
-and the files answers 404. Only the `APP_URL` host and verified custom domains are accepted in the `Host` header.
+A domain is **one hostname**, any subdomain: it is the only name that has to point at this instance, the apex of the
+site is not needed (and nothing is derived from it, there is no automatic `i.` name). Sign-in is offered on the `APP_URL`
+host only; everywhere else anything except files, share links, the upload API, `/health` and the domain check answers 404.
+Only the `APP_URL` host and verified custom domains (and their aliases, below) are accepted in the `Host` header.
 
 ### Custom domains
 
@@ -37,7 +38,7 @@ domain** (there is no default one), taken from, in this order: the folder it goe
 refused with HTTP 422 (the dashboard shows the same message), so no file ever gets a URL on a host that serves no files.
 The root of the dashboard has no domain, so files are uploaded into folders that have one.
 
-A domain is **verified** when both `<domain>` and `i.<domain>` answer a request for
+A domain is **verified** when its hostname answers a request for
 `/.well-known/vulpload-verification.txt` with the domain's own token. That is an HTTP round trip through the real path
 (public DNS, any proxy in front such as Cloudflare, the web server), so it works wherever the domain really reaches this
 instance, whether by CNAME, A/AAAA records or a proxy. The request is made over plain http first (a certificate for a new
@@ -57,14 +58,21 @@ an earlier deployment) gets one e-mail for the outage. A passing probe, or a pas
 re-arms the e-mail for the next outage. A probe that could not run at all counts neither way. Mail uses the usual
 `MAIL_*` settings.
 
-The web server has to pass that path to PHP on the `i.` names too (`docker/nginx.conf` does); a proxy or Ingress that
-routes by path must send `/.well-known/vulpload-verification.txt` of each custom domain to this instance.
+`docker/nginx.conf` is a single server for every host: an uploaded file wins, then the application's static files, then PHP,
+so the same hostname serves files, share pages, the API and the verification file. A proxy or Ingress that routes by path
+must send all of them to this instance.
+
+**Aliases.** A domain can carry aliases, older names that are still answered (trusted, and mapped to the domain for the upload
+API and delete URLs) but never generated: the domains migration turns every domain of the earlier two-name model
+(`example.com`, files on `i.example.com`) into its files host `i.example.com` with `example.com` as an alias, so file URLs,
+old API URLs and delete URLs keep working while the apex no longer has to point here. Old share links on the alias are best
+redirected by whatever serves that name to the same path on the domain (`/s/*` -> `https://i.example.com/s/*`).
 
 ### Upgrading from `PRIMARY_DOMAIN` / `SECONDARY_DOMAIN`
 
 Earlier versions took the domains from those variables and flagged uploads and folders as primary or secondary. The
 domains migration reads the two variables **once** (keep them set when you deploy it) and carries the flags over: rows
-that were secondary move to the secondary domain, the others to the primary one, both created as verified domains. A
+that were secondary move to the secondary domain, the others to the primary one, both created as verified domains (which the aliases migration then turns into their files hosts, `i.<name>`, with the old name as an alias). A
 domain equal to the `APP_URL` host gets no row (the dashboard host serves no files any more), so rows that were on it end up
 without a domain: give their folders one before uploading again. The variables can be removed afterwards. Rolling
 the migration back restores the flag for rows on the secondary domain.
@@ -77,7 +85,7 @@ are bounded to an hour, `s-maxage=3600`). When a domain has a Cloudflare **zone 
 **Domains** page (token encrypted at rest, never shown again; a blank token field keeps the saved one) and press
 *Test purge* to check them.
 
-- The token needs **Zone → Cache Purge → Purge** on the zone that contains `i.<domain>`; the zone ID is on the zone's
+- The token needs **Zone → Cache Purge → Purge** on the zone that contains the domain's hostname; the zone ID is on the zone's
   Overview page. A domain without both is simply not purged.
 - Per upload the original, the JPEG copy and the thumbnail are purged, each as `https://` and `http://`
   (Cloudflare caches by full URL): 6 URLs, sent in batches of 30 (`CloudflareClient::MAX_FILES`), grouped per domain.
@@ -91,7 +99,7 @@ are bounded to an hour, `s-maxage=3600`). When a domain has a Cloudflare **zone 
 
 `docker/Caddyfile` is a Caddy configuration that obtains certificates on demand, but only for names the app says it
 serves (`GET /internal/domain-check?domain=<name>` answers 200 for the default domain and every custom domain an admin
-added, verified or not, each with its `i.` host: the HTTP check of a new domain may need the https certificate first). `docker/compose.example.yml` is a complete single-host setup around it. Without Caddy, any proxy
+added, verified or not, with its aliases: the HTTP check of a new domain may need the https certificate first). `docker/compose.example.yml` is a complete single-host setup around it. Without Caddy, any proxy
 that forwards the original `Host` header to the `web` container works; it then has to get certificates by itself.
 
 ## Configuration
@@ -100,7 +108,7 @@ that forwards the original `Host` header to the `web` container works; it then h
 |---|---|---|
 | `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it. Its host is the default domain and the only one that offers sign-in; passkeys are bound to it. Custom domains are managed in the app, not here |
 | `SESSION_DOMAIN` | `null` | normally leave it; the session only matters on the `APP_URL` host |
-| `IMAGE_SCHEME` | `https` | scheme of the `i.*` URLs |
+| `IMAGE_SCHEME` | `https` | scheme of the file and share URLs |
 | `REGISTRATION_ENABLED` | `false` | otherwise only the very first account can register (it becomes admin) |
 | `PASSKEYS_USER_HANDLE_SECRET` | `APP_KEY` | set it explicitly if you ever rotate `APP_KEY`, so existing passkeys keep working |
 | `UPLOAD_QUOTA_BYTES` | 500 MB | per account |
@@ -136,10 +144,10 @@ php artisan vulpload:import          # import from an earlier deployment, see be
 keeps every id, key and file name, so image URLs, share links and the API keep working. Share tokens and 2FA secrets
 are decrypted with the old `APP_KEY` and encrypted again with this one.
 
-1. If the source used a secondary domain, `--secondary-domain=<host>` makes it a verified custom domain here, and its folders and files are assigned to it. Configure the source: `IMPORT_DB_HOST`, `IMPORT_DB_PORT`, `IMPORT_DB_DATABASE`, `IMPORT_DB_USERNAME`, `IMPORT_DB_PASSWORD`, and `IMPORT_OLD_APP_KEY` (or `--old-app-key=base64:...`).
+1. If the source used a secondary domain, `--secondary-domain=<host>` makes its files host `i.<host>` a verified domain here (with `<host>` as an alias), and its folders and files are assigned to it. Configure the source: `IMPORT_DB_HOST`, `IMPORT_DB_PORT`, `IMPORT_DB_DATABASE`, `IMPORT_DB_USERNAME`, `IMPORT_DB_PASSWORD`, and `IMPORT_OLD_APP_KEY` (or `--old-app-key=base64:...`).
 2. `php artisan vulpload:import --dry-run`, then without `--dry-run`. It is idempotent, so run it again for a delta after freezing uploads in the old system.
 3. Copy the old uploads directory into the uploads volume, then `php artisan upload:recalculate` and compare counts and sizes.
-4. Switch ingress for `i.*`, `/s/*` and `/api/upload*` on the default and every custom domain.
+4. Route the domain hostnames to the `web` container (files, `/s/*`, `/api/upload*` all live on them), and redirect `/s/*` of the old site names to the same path on the domain.
 
 ## Development
 

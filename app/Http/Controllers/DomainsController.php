@@ -21,7 +21,7 @@ class DomainsController extends Controller
         return [
             'id' => $domain->id,
             'host' => $domain->host,
-            'files_host' => $domain->filesHost(),
+            'aliases' => $domain->aliasList(),
             'verified' => $domain->isVerified(),
             'verified_at' => $domain->verified_at?->toIso8601String(),
             'last_checked_at' => $domain->last_checked_at?->toIso8601String(),
@@ -55,9 +55,8 @@ class DomainsController extends Controller
                 // A hostname with at least one dot: no scheme, port or path, and no wildcard
                 'regex:/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/',
                 Rule::unique('domains', 'host'),
-                // The instance's own host is the default domain, and `i.` is reserved for the file host
-                Rule::notIn([$this->domains->appHost()]),
-                'not_regex:/^i\./',
+                // The dashboard host is not a domain for files, and an alias of another domain is taken
+                Rule::notIn([$this->domains->appHost(), ...$this->domains->aliasHosts()]),
             ],
         ]);
 
@@ -121,7 +120,7 @@ class DomainsController extends Controller
             return Response::fail(__('domains.cloudflare-not-configured'));
         }
 
-        $result = $cloudflare->purgeFiles($domain->cloudflare_zone_id, $domain->cloudflare_api_token, ["https://{$domain->filesHost()}/.vulpload-purge-test"]);
+        $result = $cloudflare->purgeFiles($domain->cloudflare_zone_id, $domain->cloudflare_api_token, ["https://{$domain->host}/.vulpload-purge-test"]);
         $domain->forceFill($result->succeeded()
             ? ['cloudflare_last_purged_at' => now(), 'cloudflare_last_error' => null]
             : ['cloudflare_last_error' => $result->message])->save();
@@ -141,13 +140,13 @@ class DomainsController extends Controller
     }
 
     /**
-     * What the verifier asks for, on `<host>` and `i.<host>`: the domain's token, for names an admin has added (verified or not,
+     * What the verifier asks for, on the domain's host: its token, for names an admin has added (verified or not,
      * which is how they become verified), 404 for everything else. Answered for any Host (see TrustHosts), but only ever this.
      */
     public function verification(Request $request)
     {
         $host = strtolower($request->getHost());
-        $domain = Domain::where('host', str_starts_with($host, 'i.') ? substr($host, 2) : $host)->first();
+        $domain = Domain::where('host', $host)->first();
         abort_if($domain === null, 404);
 
         // The token changes with every check, so an answer from any cache (browser, CDN, proxy) must never be reused

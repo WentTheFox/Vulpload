@@ -22,7 +22,7 @@ class ImportLegacy extends Command
     protected $signature = 'vulpload:import
         {--connection=import : Name of the (read-only) source database connection}
         {--old-app-key= : APP_KEY of the source application (base64:...), or set IMPORT_OLD_APP_KEY}
-        {--secondary-domain= : Host the source served its secondary-domain folders and files from; it becomes a verified custom domain here}
+        {--secondary-domain= : Host the source served its secondary-domain folders and files from (its files lived on i.<host>); it becomes the verified domain i.<host> here, with <host> as an alias}
         {--dry-run : Do everything, then roll the changes back and just report}';
 
     protected $description = 'Import accounts, folders, upload keys and uploads from an earlier deployment';
@@ -152,12 +152,17 @@ class ImportLegacy extends Command
     /** The imported secondary domain: carried over as already verified (it was serving before), unless it exists. */
     private function secondaryDomainId(string $host): string
     {
-        $existing = DB::table('domains')->where('host', $host)->value('id');
+        // The source served this domain's files on i.<host> and its pages on <host>: the domain here is the files host, and the old name stays an alias
+        $serving = str_starts_with($host, 'i.') ? $host : 'i.'.$host;
+        $existing = DB::table('domains')->where('host', $serving)->value('id');
         if ($existing !== null) {
             return $existing;
         }
         $id = (string) Str::uuid();
-        DB::table('domains')->insert(['id' => $id, 'host' => $host, 'verification_token' => Str::random(40), 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('domains')->insert([
+            'id' => $id, 'host' => $serving, 'aliases' => $serving === $host ? null : json_encode([$host]), 'verification_token' => Str::random(40),
+            'verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
         Cache::forget(Domain::CACHE_KEY);
 
         return $id;

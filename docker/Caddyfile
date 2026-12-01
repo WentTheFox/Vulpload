@@ -1,7 +1,7 @@
 # TLS front for Vulpload: terminates HTTPS for the default domain and every verified custom domain.
 #
 # Certificates are obtained on demand, the first time a name is requested, but only for names the application
-# says it serves (the default domain and verified custom domains, each with its i.<domain> files host). Without
+# says it serves (the dashboard host and the custom domains an admin added, with their aliases). Without
 # that check anybody could point a domain here and make this server request certificates for it.
 {
 	on_demand_tls {
@@ -14,7 +14,7 @@ https:// {
 		on_demand
 	}
 	encode zstd gzip
-	# Host is kept, which is how nginx tells the i.<domain> file hosts from the application
+	# Host is kept: the application decides per host what is answered
 	reverse_proxy {$VULPLOAD_UPSTREAM:fpm:8080}
 }
 
