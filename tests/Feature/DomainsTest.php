@@ -154,11 +154,12 @@ class DomainsTest extends TestCase
     {
         $user = $this->user();
         $this->customDomain();
+        $this->customDomain('i.files.example'); // a domain that is an i.* hostname is a domain like any other
 
         $this->get('http://example.test/login')->assertOk();
         $this->actingAs($user)->get('http://example.test/uploads')->assertOk();
 
-        foreach (['http://example.org', 'http://i.example.test', 'http://example.org'] as $host) {
+        foreach (['http://example.org', 'http://i.files.example'] as $host) {
             foreach (['/login', '/register', '/forgot-password', '/uploads', '/account', '/domains'] as $path) {
                 $this->get($host.$path)->assertNotFound();
             }
@@ -223,5 +224,22 @@ class DomainsTest extends TestCase
         foreach (['i.example.test', 'i.example.org', 'pending.example', 'example.test.evil.example', 'evil.example', 'www.example.org'] as $host) {
             $this->assertFalse($matches($host), $host);
         }
+    }
+
+    public function test_an_unknown_host_gets_a_400_on_every_path_never_a_500(): void
+    {
+        $user = $this->user();
+        $folder = $this->sharedFolder($user);
+
+        // A share page of a real folder and a path that renders the "gone" page, on a name that is not ours
+        foreach (["/s/{$folder->share_token}", '/s/does-not-exist', '/login', '/api/upload', '/uploads', '/nope.png'] as $path) {
+            $this->call('GET', "http://stranger.example$path")->assertStatus(400);
+        }
+        $this->call('POST', 'http://stranger.example/api/upload', [])->assertStatus(400);
+        // The same paths on our own hosts are not affected
+        $this->get("http://example.test/s/{$folder->share_token}")->assertOk();
+        $this->get('http://example.test/s/does-not-exist')->assertNotFound();
+        // `i.<dashboard host>` is not a name of ours either (nothing is derived from a host any more)
+        $this->get('http://i.example.test/login')->assertStatus(400);
     }
 }

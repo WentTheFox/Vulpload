@@ -28,7 +28,7 @@ Throttled to 400 requests/minute. These paths and the file URLs (`https://<domai
 A domain is **one hostname**, any subdomain: it is the only name that has to point at this instance, the apex of the
 site is not needed (and nothing is derived from it, there is no automatic `i.` name). Sign-in is offered on the `APP_URL`
 host only; everywhere else anything except files, share links, the upload API, `/health` and the domain check answers 404.
-Only the `APP_URL` host and verified custom domains (and their aliases, below) are accepted in the `Host` header.
+Only the `APP_URL` host and verified custom domains (and their aliases, below) are accepted in the `Host` header. Any other `Host` gets a plain HTTP 400, answered before anything is routed or rendered.
 
 ### Custom domains
 
