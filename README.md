@@ -102,7 +102,7 @@ enough) containers. Files live flat in it (`{name}.{ext}`, `{name}.jpg`, `{name}
 
 `ghcr.io/wentthefox/vulpload-fpm` and `ghcr.io/wentthefox/vulpload-web` (multi-arch), built by `.github/workflows/images.yml`
 from `docker/Dockerfile`. Run both in the same pod/network namespace (nginx talks to `127.0.0.1:9000`). `GET /health` returns 200.
-No queue worker is needed. The scheduler is: it re-probes every verified custom domain hourly (`domains:reverify`, see below), so run `php artisan schedule:work` in a third container of the same image, or call `php artisan schedule:run` from cron every minute.
+No dedicated queue worker is needed, but the scheduler is: it re-probes every verified custom domain hourly (`domains:reverify`, see below) and drains the database queue every minute (`queue:work --stop-when-empty`). Run `php artisan schedule:work` in a second container of the same image, or call `php artisan schedule:run` from cron every minute. With `QUEUE_CONNECTION=sync` queued work runs inside the request instead.
 
 ## Commands
 
