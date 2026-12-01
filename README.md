@@ -12,7 +12,7 @@ folders, and share a folder through a secret link with a gallery page, zip downl
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/api/upload` | `upload_key` (root key) + `file`, optional `domain` (host of a verified custom domain) |
+| `POST` | `/api/upload` | `upload_key` (root key) + `file`, optional `domain` (host of a verified custom domain; without it the file is served from the domain the request was sent to) |
 | `POST` | `/api/upload/{key}` | `file`; the key is the account's root key or a folder's key (the file lands in that folder) |
 | `DELETE` | `/api/upload/{deleteKey}` | The `delete_url` from the upload response; no other auth |
 

@@ -58,6 +58,26 @@ class DomainsTest extends TestCase
         }
     }
 
+    public function test_without_a_domain_parameter_the_file_belongs_to_the_domain_the_request_came_in_on(): void
+    {
+        $key = $this->user()->rootImageUploadKey()->firstOrFail()->upload_key;
+        $this->customDomain();
+        $second = $this->customDomain('second.example');
+
+        // Root key in the body, then in the path: both follow the host the request was sent to
+        $viaBody = $this->postJson('https://example.org/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.example.org/', $viaBody['full']);
+        $viaPath = $this->postJson("https://second.example/api/upload/$key", ['file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.second.example/', $viaPath['full']);
+        $this->assertSame($second->id, Upload::findOrFail($viaPath['id'])->domain_id);
+
+        // The default host stays the default domain, and an explicit parameter still wins
+        $default = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.example.test/', $default['full']);
+        $explicit = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.example.org/', $explicit['full']);
+    }
+
     public function test_a_folders_domain_picks_the_host(): void
     {
         $user = $this->user();
