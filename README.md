@@ -43,7 +43,10 @@ A domain is **verified** when both `<domain>` and `i.<domain>` answer a request 
 instance, whether by CNAME, A/AAAA records or a proxy. The request is made over plain http first (a certificate for a new
 domain can only be issued once the domain is known) and may be redirected to https on the same host, never to another
 one; names that resolve to private or reserved addresses are not contacted. Use the *Check* button after changing the
-records. A failing recheck shows what is wrong but does **not** withdraw an earlier verification (every URL built from the
+records. The token is replaced by a new random one at the start of **every** check and probe, and each request carries
+`no-cache` headers and a query no earlier request used, while the instance answers with `no-store`; so an answer left in a
+CDN, proxy or browser holds an old token and can never verify anything (and is reported as coming from a cache when it says
+so). Checks of one domain run one at a time. A failing recheck shows what is wrong but does **not** withdraw an earlier verification (every URL built from the
 domain would flip on a transient failure); remove the domain to end it. A domain used by folders or files cannot be removed.
 
 **Monitoring.** Every hour (`php artisan domains:reverify`, scheduled) each verified domain is probed again. After 3

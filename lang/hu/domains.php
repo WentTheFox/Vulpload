@@ -8,4 +8,5 @@ return [
     'mail-effect' => 'A domainre a feltöltés szünetel, amíg újra nem működik. A meglévő megosztási hivatkozások és fájlok továbbra is kiszolgálásra kerülnek.',
     'mail-action' => 'A Domainek oldal megnyitása',
     'mail-outro' => 'Óránként újra ellenőrizzük. Amint a domain működik, a feltöltés magától újraindul, és ugyanerről a hibáról nem küldünk újabb e-mailt.',
+    'check-running' => 'Ennek a domainnek az ellenőrzése már folyamatban van. Próbáld újra egy pillanat múlva.',
 ];

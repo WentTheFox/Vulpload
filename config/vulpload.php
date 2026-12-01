@@ -18,6 +18,9 @@ return [
     // Consecutive failed hourly probes (domains:reverify) before a custom domain is flagged misconfigured
     'domain_failure_threshold' => 3,
 
+    // Seconds a check of a domain waits for another check of the same domain to finish (each swaps the domain's token)
+    'domain_check_wait' => 15,
+
     'languages' => ['en' => 'English', 'hu' => 'Magyar'],
     'default_share_lang' => 'en',
 ];

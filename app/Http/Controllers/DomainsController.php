@@ -6,6 +6,7 @@ use App\Models\Domain;
 use App\Services\Domains;
 use App\Services\DomainVerifier;
 use App\Support\Response;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -64,7 +65,11 @@ class DomainsController extends Controller
     {
         $domain = Domain::findOrFail($id);
 
-        return Response::done($this->json($verifier->verify($domain)));
+        try {
+            return Response::done($this->json($verifier->verify($domain)));
+        } catch (LockTimeoutException) {
+            return Response::fail(__('domains.check-running'));
+        }
     }
 
     public function destroy(string $id)
@@ -88,7 +93,15 @@ class DomainsController extends Controller
         $domain = Domain::where('host', str_starts_with($host, 'i.') ? substr($host, 2) : $host)->first();
         abort_if($domain === null, 404);
 
-        return response($domain->verification_token, 200)->header('Content-Type', 'text/plain')->header('Cache-Control', 'no-store');
+        // The token changes with every check, so an answer from any cache (browser, CDN, proxy) must never be reused
+        return response($domain->verification_token, 200)->withHeaders([
+            'Content-Type' => 'text/plain',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+            'CDN-Cache-Control' => 'no-store',
+            'Surrogate-Control' => 'no-store',
+        ]);
     }
 
     /**

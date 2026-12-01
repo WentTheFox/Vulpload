@@ -67,14 +67,20 @@ class DomainsAdminTest extends TestCase
     private function fakeAnswers(array $answers): void
     {
         $this->answers = $answers;
-        Http::fake(fn ($request) => $this->answers[$request->url()] ?? Http::response('', 404));
+        // Matched without the cache-busting query; an answer can be a closure, to be built when the request arrives
+        // (the domain's token is replaced by every check, so it has to be read then)
+        Http::fake(function ($request) {
+            $answer = $this->answers[strtok($request->url(), '?')] ?? null;
+
+            return is_callable($answer) ? $answer($request) : ($answer ?? Http::response('', 404));
+        });
     }
 
     public function test_a_domain_is_verified_when_both_names_answer_with_its_token(): void
     {
         $this->actingAs($this->user(true));
         $id = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
-        $token = Domain::findOrFail($id)->verification_token;
+        $token = fn () => Http::response(Domain::findOrFail($id)->verification_token);
         $this->publicDns('files.example.com', 'i.files.example.com');
         $path = '/.well-known/vulpload-verification.txt';
 
@@ -85,13 +91,13 @@ class DomainsAdminTest extends TestCase
         $this->assertStringContainsString('HTTP 404', $result['checks'][0]['detail']);
 
         // Only the page name is set up: not verified, and the file host is what is reported
-        $this->fakeAnswers(['http://files.example.com'.$path => Http::response($token)]);
+        $this->fakeAnswers(['http://files.example.com'.$path => $token]);
         $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', false)->json();
         $this->assertTrue($result['checks'][0]['ok']);
         $this->assertFalse($result['checks'][1]['ok']);
 
         // Both answer (the token may come with a trailing newline)
-        $this->fakeAnswers(['http://files.example.com'.$path => Http::response($token), 'http://i.files.example.com'.$path => Http::response($token."\n")]);
+        $this->fakeAnswers(['http://files.example.com'.$path => $token, 'http://i.files.example.com'.$path => fn () => Http::response(Domain::findOrFail($id)->verification_token."\n")]);
         $this->postJson("/domains/$id/verify")->assertJsonPath('verified', true);
         $this->assertTrue(app(Domains::class)->isServedHost('i.files.example.com'));
         $verifiedAt = Domain::findOrFail($id)->verified_at;
@@ -108,15 +114,15 @@ class DomainsAdminTest extends TestCase
     {
         $this->actingAs($this->user(true));
         $id = $this->postJson('/domains', ['host' => 'files.example.com'])->json('id');
-        $token = Domain::findOrFail($id)->verification_token;
+        $token = fn () => Http::response(Domain::findOrFail($id)->verification_token);
         $this->publicDns('files.example.com', 'i.files.example.com');
         $path = '/.well-known/vulpload-verification.txt';
 
         $this->fakeAnswers([
             'http://files.example.com'.$path => Http::response('', 301, ['Location' => 'https://files.example.com'.$path]),
-            'https://files.example.com'.$path => Http::response($token),
+            'https://files.example.com'.$path => $token,
             'http://i.files.example.com'.$path => Http::response('', 302, ['Location' => 'https://elsewhere.example.net'.$path]),
-            'https://elsewhere.example.net'.$path => Http::response($token),
+            'https://elsewhere.example.net'.$path => $token,
         ]);
         $result = $this->postJson("/domains/$id/verify")->assertJsonPath('verified', false)->json();
         $this->assertTrue($result['checks'][0]['ok']);

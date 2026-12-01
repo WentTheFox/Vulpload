@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\Domain;
 use App\Services\Dns\DnsResolver;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 /**
  * A domain counts as verified when both of its names, `<host>` (pages and API) and `i.<host>` (files), answer an HTTP
@@ -30,7 +33,29 @@ class DomainVerifier
     /** @return list<array{name: string, ok: bool, detail: string}> */
     public function checks(Domain $domain): array
     {
-        return array_map(fn (string $name) => $this->checkName($name, $domain->verification_token), [$domain->host, $domain->filesHost()]);
+        return $this->withFreshToken($domain, fn () => array_map(
+            fn (string $name) => $this->checkName($name, $domain->verification_token),
+            [$domain->host, $domain->filesHost()],
+        ));
+    }
+
+    /**
+     * Every check starts by replacing the domain's token with a new random one, so an answer that was cached somewhere
+     * (a CDN, a proxy, a browser, a stale copy of the file) or left over from an earlier check holds a token that is no
+     * longer valid and cannot verify anything: only an answer produced by this instance after this point can match.
+     * Checks of one domain run one at a time, as a second one would swap the token under the first.
+     */
+    private function withFreshToken(Domain $domain, callable $run): array
+    {
+        $lock = Cache::lock('vulpload:domain-check:'.$domain->id, 120);
+        $lock->block(max(0, (int) config('vulpload.domain_check_wait', 15)));
+        try {
+            $domain->forceFill(['verification_token' => Str::random(40)])->saveQuietly();
+
+            return $run();
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -101,7 +126,10 @@ class DomainVerifier
             }
 
             try {
-                $request = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()->withHeaders(['User-Agent' => 'Vulpload-DomainCheck']);
+                // Never ask a cache: no-cache request headers, and a query no earlier request has used
+                $request = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
+                    ->withHeaders(['User-Agent' => 'Vulpload-DomainCheck', 'Cache-Control' => 'no-cache, no-store', 'Pragma' => 'no-cache'])
+                    ->withQueryParameters(['nocache' => Str::random(16)]);
                 if ($address !== null && defined('CURLOPT_RESOLVE')) {
                     // Connect to the address that was just checked, not to whatever a second lookup says
                     $request = $request->withOptions(['curl' => [CURLOPT_RESOLVE => ["$host:80:$address", "$host:443:$address"]]]);
@@ -124,12 +152,29 @@ class DomainVerifier
                 return $this->result($name, false, "$url answered HTTP {$response->status()}; the domain has to reach this instance");
             }
 
-            return hash_equals($token, trim(substr($response->body(), 0, 200)))
-                ? $this->result($name, true, 'answers with the domain\'s token ('.parse_url($url, PHP_URL_SCHEME).')')
-                : $this->result($name, false, "$url answered, but not with this domain's token: another site is served there");
+            if (hash_equals($token, trim(substr($response->body(), 0, 200)))) {
+                return $this->result($name, true, 'answers with the domain\'s token ('.parse_url($url, PHP_URL_SCHEME).')');
+            }
+
+            // The token is new for this very check, so an answer with another one is old: a cache holds it, or another site is served
+            return $this->result($name, false, $this->fromCache($response)
+                ? "$url answered with an old token from a cache; the proxy in front of the domain must not cache {$this->pathOnly()}"
+                : "$url answered, but not with this domain's token: another site is served there");
         }
 
         return $this->result($name, false, 'too many redirects');
+    }
+
+    private function pathOnly(): string
+    {
+        return self::PATH;
+    }
+
+    /** Whether the answer says it came out of a cache (Age, or the usual X-Cache / CF-Cache-Status HIT markers). */
+    private function fromCache(Response $response): bool
+    {
+        return (int) $response->header('Age') > 0
+            || preg_match('/\bHIT\b/i', $response->header('X-Cache').' '.$response->header('CF-Cache-Status').' '.$response->header('X-Cache-Status')) === 1;
     }
 
     /** @return array{0: ?string, 1: ?string} the address to connect to (an IPv4 one when there is one) and the problem, if any */

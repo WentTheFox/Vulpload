@@ -8,4 +8,5 @@ return [
     'mail-effect' => 'Uploads to this domain are paused until it works again. Existing share links and files keep being served.',
     'mail-action' => 'Open the Domains page',
     'mail-outro' => 'We check again every hour. Once the domain works, uploads resume by themselves and you will not get this e-mail again for the same problem.',
+    'check-running' => 'A check of this domain is already running. Try again in a moment.',
 ];

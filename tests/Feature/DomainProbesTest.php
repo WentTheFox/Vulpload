@@ -42,7 +42,7 @@ class DomainProbesTest extends TestCase
     private function network(Domain $domain, bool $up): void
     {
         $this->up = $up;
-        Http::fake(fn () => $this->up ? Http::response($domain->verification_token) : throw new ConnectionException('Connection refused'));
+        Http::fake(fn () => $this->up ? Http::response(Domain::find($domain->id)->verification_token) : throw new ConnectionException('Connection refused'));
     }
 
     private function probe(): void
