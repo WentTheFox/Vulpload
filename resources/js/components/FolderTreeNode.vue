@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Folder } from '@lucide/vue';
 import { BBadge } from 'bootstrap-vue-next/components';
 import type { UploadFolder } from '../lib/types';
 
@@ -20,7 +21,7 @@ const emit = defineEmits<{ select: [id: string] }>();
       :style="{ paddingLeft: `${1 + depth}rem` }"
       @click.prevent="emit('select', folder.id)"
     >
-      <span>📁 {{ folder.name }}</span>
+      <span><Folder :size="16" class="me-1" aria-hidden="true" />{{ folder.name }}</span>
       <BBadge variant="secondary">{{ folder.upload_count }}</BBadge>
     </a>
     <ul v-if="(childrenByParent.get(folder.id) ?? []).length" class="list-unstyled mb-0">

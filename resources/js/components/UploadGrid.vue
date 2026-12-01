@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, Copy, ExternalLink, Film, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import { BButton } from 'bootstrap-vue-next/components';
 import type { UploadItem } from '../lib/types';
@@ -32,13 +33,13 @@ function localTime(iso: string | null): string {
     >
       <img v-if="upload.preview_url" class="thumb" :src="upload.preview_url" :alt="upload.name" loading="lazy">
       <img v-else-if="!upload.is_video" class="thumb" :src="upload.url" :alt="upload.name" loading="lazy">
-      <div v-else class="thumb-placeholder" role="img" :aria-label="upload.name">🎞</div>
+      <div v-else class="thumb-placeholder" role="img" :aria-label="upload.name"><Film :size="40" aria-hidden="true" /></div>
 
       <div class="tile-actions">
         <input type="checkbox" class="form-check-input mt-1" :checked="selected.has(upload.id)" :aria-label="t('select')" @change="emit('toggle', upload.id)">
-        <BButton size="sm" variant="light" :href="upload.url" target="_blank" rel="noopener" :title="t('open-file')">↗</BButton>
-        <BButton size="sm" variant="light" :title="t('copy-link')" @click="copy(upload)">{{ copiedId === upload.id ? '✓' : '⧉' }}</BButton>
-        <BButton size="sm" variant="danger" :title="t('delete')" @click="emit('delete', upload)">🗑</BButton>
+        <BButton size="sm" variant="light" :href="upload.url" target="_blank" rel="noopener" :title="t('open-file')"><ExternalLink :size="14" aria-hidden="true" /></BButton>
+        <BButton size="sm" variant="light" :title="t('copy-link')" @click="copy(upload)"><Check v-if="copiedId === upload.id" :size="14" aria-hidden="true" /><Copy v-else :size="14" aria-hidden="true" /></BButton>
+        <BButton size="sm" variant="danger" :title="t('delete')" @click="emit('delete', upload)"><Trash2 :size="14" aria-hidden="true" /></BButton>
       </div>
 
       <div class="meta">

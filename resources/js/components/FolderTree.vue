@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { House } from '@lucide/vue';
 import { computed } from 'vue';
 import type { UploadFolder } from '../lib/types';
 import { childrenByParent } from '../lib/folders';
@@ -22,7 +23,7 @@ const roots = computed(() => children.value.get(null) ?? []);
           :class="{ active: selectedId === null }"
           @click.prevent="emit('select', null)"
         >
-          🏠 {{ t('folder-root') }}
+          <House :size="16" class="me-1" aria-hidden="true" />{{ t('folder-root') }}
         </a>
       </li>
       <FolderTreeNode

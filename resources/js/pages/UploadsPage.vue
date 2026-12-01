@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Trash2, Upload } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder, UploadItem, UploadListing } from '../lib/types';
@@ -262,8 +263,8 @@ onBeforeUnmount(() => {
     <BAlert :model-value="loadError !== null" variant="danger" dismissible @close="loadError = null">{{ loadError }}</BAlert>
 
     <BInputGroup class="mb-2">
-      <BButton variant="secondary" :title="t('keytoggle')" @click="keyRevealed = !keyRevealed">{{ keyRevealed ? '🙈' : '👁' }}</BButton>
-      <BButton variant="warning" :title="t('keyregen')" @click="confirmRegenRoot = true">⟳</BButton>
+      <BButton variant="secondary" :title="t('keytoggle')" @click="keyRevealed = !keyRevealed"><EyeOff v-if="keyRevealed" :size="16" aria-hidden="true" /><Eye v-else :size="16" aria-hidden="true" /></BButton>
+      <BButton variant="warning" :title="t('keyregen')" @click="confirmRegenRoot = true"><RefreshCw :size="16" aria-hidden="true" /></BButton>
       <BFormInput :model-value="shownKey" readonly class="secret" @focus="($event.target as HTMLInputElement).select()" />
       <CopyButton :text="rootKey" />
     </BInputGroup>
@@ -276,11 +277,11 @@ onBeforeUnmount(() => {
       </div>
       <div class="col-lg-8">
         <div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
-          <BButton size="sm" variant="success" @click="openNameModal('create')">{{ t('folder-create') }}</BButton>
+          <BButton size="sm" variant="success" @click="openNameModal('create')"><FolderPlus :size="14" class="me-1" aria-hidden="true" />{{ t('folder-create') }}</BButton>
           <template v-if="currentFolder">
             <strong>{{ currentFolder.name }}</strong>
-            <BButton size="sm" variant="secondary" @click="openNameModal('rename')">{{ t('folder-rename') }}</BButton>
-            <BButton size="sm" variant="danger" @click="confirmDeleteFolder = true">{{ t('folder-delete') }}</BButton>
+            <BButton size="sm" variant="secondary" @click="openNameModal('rename')"><Pencil :size="14" class="me-1" aria-hidden="true" />{{ t('folder-rename') }}</BButton>
+            <BButton size="sm" variant="danger" @click="confirmDeleteFolder = true"><Trash2 :size="14" class="me-1" aria-hidden="true" />{{ t('folder-delete') }}</BButton>
           </template>
         </div>
         <FolderPanel v-if="currentFolder" :key="currentFolder.id" :folder="currentFolder" :boot="boot" @updated="replaceFolder" />
@@ -289,7 +290,7 @@ onBeforeUnmount(() => {
 
     <h3 class="h5">{{ t('upload-heading') }}</h3>
     <div class="dropzone p-3 mb-4" :class="{ active: dragging }">
-      <label class="btn btn-primary mb-1" for="upload-file-input">{{ t('upload-button') }}</label>
+      <label class="btn btn-primary mb-1" for="upload-file-input"><Upload :size="16" class="me-1" aria-hidden="true" />{{ t('upload-button') }}</label>
       <input
         id="upload-file-input" type="file" class="d-none" multiple
         accept="image/jpeg,image/png,image/gif,image/bmp,image/webp,video/webm,video/mp4"

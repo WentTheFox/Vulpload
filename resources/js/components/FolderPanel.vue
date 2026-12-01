@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RefreshCw } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { BAlert, BButton, BFormCheckbox, BFormInput, BFormSelect, BInputGroup } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder } from '../lib/types';
@@ -82,7 +83,7 @@ async function shareLang(lang: string) {
     <BInputGroup>
       <BFormInput :model-value="folder.upload_url ?? ''" readonly class="secret" @focus="($event.target as HTMLInputElement).select()" />
       <CopyButton :text="folder.upload_url ?? ''" />
-      <BButton variant="warning" :title="t('keyregen')" @click="confirmRegen = true">⟳</BButton>
+      <BButton variant="warning" :title="t('keyregen')" @click="confirmRegen = true"><RefreshCw :size="16" aria-hidden="true" /></BButton>
     </BInputGroup>
     <p class="small mt-1"><a :href="boot.api_docs_url" target="_blank" rel="noopener">{{ t('folder-apidocs-link') }}</a></p>
 
