@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('upload_folders', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignUuid('parent_id')->nullable()->constrained('upload_folders')->cascadeOnDelete();
+            $table->uuid('parent_id')->nullable();
             $table->string('name');
             $table->boolean('disable_thumbnails')->default(false);
             $table->boolean('disable_conversion')->default(false);
@@ -23,6 +23,11 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['user_id', 'parent_id']);
+        });
+
+        // A separate statement: PostgreSQL only has the primary key to reference once the table exists
+        Schema::table('upload_folders', function (Blueprint $table) {
+            $table->foreign('parent_id')->references('id')->on('upload_folders')->cascadeOnDelete();
         });
 
         Schema::create('image_upload_keys', function (Blueprint $table) {

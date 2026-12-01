@@ -12,5 +12,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client"]
   },
-  "include": ["resources/js/**/*.ts", "resources/js/**/*.vue", "tests/js/**/*.ts"]
+  "include": ["vitest.config.ts", "resources/js/**/*.ts", "resources/js/**/*.vue", "tests/js/**/*.ts"]
 }
