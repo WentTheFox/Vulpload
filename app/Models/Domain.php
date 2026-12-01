@@ -37,7 +37,12 @@ class Domain extends Model
 {
     use HasUuidKey;
 
-    public const CACHE_KEY = 'vulpload.domains';
+    /**
+     * The cached domain list (see App\Services\Domains). The cache is shared by every version that runs at the same time
+     * (a rolling update, the scheduler): when the shape of what is cached changes, change the suffix, so a new version never
+     * reads an entry written by the old one (and the old one keeps its own).
+     */
+    public const CACHE_KEY = 'vulpload.domains.v3';
 
     protected $fillable = ['host', 'aliases', 'verification_token', 'created_by', 'verified_at', 'last_checked_at', 'last_check', 'failed_checks', 'misconfigured_at', 'notified_at',
         'cloudflare_zone_id', 'cloudflare_api_token', 'cloudflare_last_purged_at', 'cloudflare_last_error'];
