@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ImageUploadKey;
 use App\Models\Upload;
 use App\Models\UploadFolder;
 use App\Models\User;
@@ -145,7 +144,7 @@ class SharedUploadFoldersTest extends TestCase
         $response = $this->get($folder->shareUrl().'/zip')->assertOk();
         $path = tempnam(sys_get_temp_dir(), 't');
         file_put_contents($path, $response->streamedContent());
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         $this->assertTrue($zip->open($path));
         $names = collect(range(0, $zip->numFiles - 1))->map(fn ($i) => $zip->getNameIndex($i))->sort()->values()->all();
         unlink($path);

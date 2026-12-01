@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\UploadStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class UploadFoldersTest extends TestCase
@@ -44,7 +45,7 @@ class UploadFoldersTest extends TestCase
     private function trackUploadFiles(array $json): void
     {
         foreach (['full', 'full_png', 'full_jpg', 'preview'] as $field) {
-            if (!empty($json[$field])) {
+            if (! empty($json[$field])) {
                 $this->filesToClean[] = basename(parse_url($json[$field], PHP_URL_PATH));
             }
         }
@@ -371,7 +372,7 @@ class UploadFoldersTest extends TestCase
         $this->assertSame(1, $inFolder['total']);
         $this->assertSame([$folderUpload['id']], array_column($inFolder['uploads'], 'id'));
 
-        $this->getJson('/uploads/list?folder='.\Illuminate\Support\Str::uuid())->assertNotFound();
+        $this->getJson('/uploads/list?folder='.Str::uuid())->assertNotFound();
     }
 
     public function test_wipe_only_deletes_the_calling_users_files()

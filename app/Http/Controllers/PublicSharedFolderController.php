@@ -114,7 +114,7 @@ class PublicSharedFolderController extends Controller
     {
         $upload = $this->findUpload($request, $token, $uploadId);
         $path = $upload === null ? null : $this->storage->path($upload->getFilenames()['full']);
-        if ($path === null || !is_file($path)) {
+        if ($path === null || ! is_file($path)) {
             return $this->gone();
         }
 
@@ -128,7 +128,7 @@ class PublicSharedFolderController extends Controller
         // Only the types an upload can be, each with its own fixed type: whatever the file claims is never trusted
         $type = $upload === null ? null : self::VIEW_TYPES[$upload->extension] ?? null;
         $path = $upload === null ? null : $this->storage->path($upload->getFilenames()['full']);
-        if ($type === null || !is_file($path)) {
+        if ($type === null || ! is_file($path)) {
             return $this->gone();
         }
 
@@ -144,7 +144,7 @@ class PublicSharedFolderController extends Controller
     {
         $upload = $this->findUpload($request, $token, $uploadId);
         $path = $upload === null ? null : $this->storage->path($upload->getFilenames()['preview']);
-        if ($path === null || !is_file($path)) {
+        if ($path === null || ! is_file($path)) {
             return $this->gone();
         }
 
@@ -160,7 +160,7 @@ class PublicSharedFolderController extends Controller
         [$folder, $sections] = $resolved;
 
         $path = tempnam(sys_get_temp_dir(), 'shared-zip');
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         if ($zip->open($path, \ZipArchive::OVERWRITE) !== true) {
             @unlink($path);
             abort(500);
@@ -169,7 +169,7 @@ class PublicSharedFolderController extends Controller
         foreach ($sections as $section => $uploads) {
             foreach ($uploads as $upload) {
                 $file = $this->storage->path($upload->getFilenames()['full']);
-                if (!is_file($file)) {
+                if (! is_file($file)) {
                     continue;
                 }
                 $entry = self::uniqueEntryName(($section === '' ? '' : str_replace(' / ', '/', $section).'/').self::downloadName($upload), $used);
@@ -187,7 +187,7 @@ class PublicSharedFolderController extends Controller
     private function findUpload(Request $request, string $token, string $uploadId): ?Upload
     {
         $resolved = $this->resolve($request, $token);
-        if ($resolved === null || !Str::isUuid($uploadId)) {
+        if ($resolved === null || ! Str::isUuid($uploadId)) {
             return null;
         }
 

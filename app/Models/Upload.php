@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasUuidKey;
 use App\Services\Domains;
 use App\Services\UploadStorage;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  * @property string $mimetype
  * @property int $size Everything stored for this upload, thumbnail and JPEG copy included
  * @property int $additional_size The thumbnail and the JPEG copy
- * @property \Carbon\CarbonInterface|null $uploaded_at
+ * @property CarbonInterface|null $uploaded_at
  * @property int|null $width
  * @property int|null $height
  * @property bool $secondary_domain

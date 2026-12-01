@@ -47,7 +47,6 @@ return [
             'sslmode' => 'prefer',
         ],
 
-
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),
