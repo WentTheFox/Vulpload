@@ -91,13 +91,26 @@ class UploadFolder extends Model
         }
 
         $path = '/s/'.$this->share_token;
-        $host = app(Domains::class)->hostFor($this->domain_id);
+        $host = app(Domains::class)->hostFor($this->effectiveDomainId());
         if ($host === app(Domains::class)->appHost()) {
             return url($path);
         }
 
         // Same scheme as the current request, but on the folder's custom domain
         return (request()->secure() ? 'https' : 'http').'://'.$host.$path;
+    }
+
+    /** The domain the folder's share page and files are served from: its own, else its owner's default; null when neither is usable. */
+    public function effectiveDomainId(): ?string
+    {
+        $domains = app(Domains::class);
+        foreach ([$this->domain_id, $this->user?->default_domain_id] as $id) {
+            if ($domains->usableId($id) !== null) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     public function user(): BelongsTo

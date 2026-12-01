@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\PrivateSharePage;
 use App\Models\Upload;
 use App\Models\UploadFolder;
+use App\Services\Domains;
 use App\Services\UploadStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -59,6 +60,11 @@ class PublicSharedFolderController extends Controller
 
         $folder = preg_match('/^[A-Za-z0-9]{'.UploadFolder::SHARE_TOKEN_LENGTH.'}$/', $token) === 1 ? UploadFolder::findByShareToken($token) : null;
         if ($folder === null || $folder->isShareExpired()) {
+            return null;
+        }
+        // A folder with a domain is only reachable there (its pages and every file on them); one without any is answered everywhere
+        $domainId = $folder->effectiveDomainId();
+        if ($domainId !== null && ! app(Domains::class)->servesFrom($domainId, $request->getHost())) {
             return null;
         }
         App::setLocale($queryLang ?? $folder->share_lang);

@@ -52,15 +52,15 @@ class SharedUploadFoldersTest extends TestCase
         return $upload;
     }
 
-    /** The /s/<token> path of a shared folder: the page answers on every domain, and a request to a custom host would leave the test client there. */
+    /** The URL of a shared folder's page: it answers on the folder's own domain only. */
     private function sharePath(UploadFolder $folder): string
     {
-        return parse_url($folder->shareUrl(), PHP_URL_PATH);
+        return $folder->shareUrl();
     }
 
     private function share(User $user, UploadFolder $folder, array $data = []): UploadFolder
     {
-        $this->actingAs($user)->postJson("/uploads/folders/{$folder->id}/share", $data)->assertJson(['status' => true]);
+        $this->actingAs($user)->postJson("http://example.test/uploads/folders/{$folder->id}/share", $data)->assertJson(['status' => true]);
         auth()->logout();
 
         return $folder->fresh();
@@ -174,13 +174,13 @@ class SharedUploadFoldersTest extends TestCase
         $this->get("/s/$old")->assertNotFound();
         $this->get("/s/$old/{$upload->id}")->assertNotFound();
         $folder->update(['share_expires_at' => null]);
-        $this->get("/s/$old")->assertOk();
+        $this->get("https://files.example/s/$old")->assertOk();
 
         $folder = $this->share($user, $folder); // a new link replaces the old one
-        $this->get("/s/$old")->assertNotFound();
+        $this->get("https://files.example/s/$old")->assertNotFound();
         $this->get($this->sharePath($folder))->assertOk();
 
-        $this->actingAs($user)->deleteJson("/uploads/folders/{$folder->id}/share");
+        $this->actingAs($user)->deleteJson("http://example.test/uploads/folders/{$folder->id}/share");
         auth()->logout();
         $this->get($this->sharePath($folder))->assertNotFound();
     }
@@ -272,15 +272,15 @@ class SharedUploadFoldersTest extends TestCase
         $this->get($this->sharePath($folder))->assertOk();
         $this->assertSame('en', app()->getLocale());
 
-        $this->actingAs($user)->putJson("/uploads/folders/{$folder->id}/share/lang", ['lang' => 'hu'])
+        $this->actingAs($user)->putJson("http://example.test/uploads/folders/{$folder->id}/share/lang", ['lang' => 'hu'])
             ->assertJson(['status' => true, 'share_lang' => 'hu']);
         auth()->logout();
         $this->get($this->sharePath($folder))->assertOk();
         $this->assertSame('hu', app()->getLocale());
 
-        $this->actingAs($user)->putJson("/uploads/folders/{$folder->id}/share/lang", ['lang' => 'en'])
+        $this->actingAs($user)->putJson("http://example.test/uploads/folders/{$folder->id}/share/lang", ['lang' => 'en'])
             ->assertJson(['status' => true, 'share_lang' => 'en']);
-        $this->putJson("/uploads/folders/{$folder->id}/share/lang", ['lang' => 'de'])->assertStatus(422);
+        $this->putJson("http://example.test/uploads/folders/{$folder->id}/share/lang", ['lang' => 'de'])->assertStatus(422);
         auth()->logout();
 
         $this->get($this->sharePath($folder))->assertOk();

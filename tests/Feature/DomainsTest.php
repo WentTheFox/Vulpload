@@ -171,10 +171,14 @@ class DomainsTest extends TestCase
         $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
         $folder = $this->sharedFolder($user);
 
-        foreach (['http://example.test', 'http://example.org', 'http://example.org'] as $host) {
+        foreach (['http://example.test', 'http://example.org', 'http://files.example'] as $host) {
             // The API serves files from the domain it is called on, so the dashboard host (no domain of its own) has to name one
             $this->postJson("$host/api/upload", ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk();
-            $this->get("$host/s/{$folder->share_token}")->assertOk()->assertSee('Trip');
+        }
+        // A shared folder's page answers on its own domain only
+        $this->get("http://files.example/s/{$folder->share_token}")->assertOk()->assertSee('Trip');
+        foreach (['http://example.test', 'http://example.org'] as $host) {
+            $this->get("$host/s/{$folder->share_token}")->assertNotFound();
         }
     }
 
@@ -282,7 +286,7 @@ class DomainsTest extends TestCase
         }
         $this->call('POST', 'http://stranger.example/api/upload', [])->assertStatus(400);
         // The same paths on our own hosts are not affected
-        $this->get("http://example.test/s/{$folder->share_token}")->assertOk();
+        $this->get("http://files.example/s/{$folder->share_token}")->assertOk();
         $this->get('http://example.test/s/does-not-exist')->assertNotFound();
         // `i.<dashboard host>` is not a name of ours either (nothing is derived from a host any more)
         $this->get('http://i.example.test/login')->assertStatus(400);

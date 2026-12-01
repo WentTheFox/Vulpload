@@ -79,9 +79,32 @@ class Upload extends Model
         $this->delete_key = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
     }
 
+    /**
+     * The one domain this file is served from, and only from: the domain of its folder when the folder has one, otherwise the
+     * domain it was uploaded to (or moved to), otherwise the uploader's default domain. A domain that is no longer verified is
+     * skipped; null (the APP_URL host) is what files from before domains existed have, with no default set.
+     */
+    public function effectiveDomainId(): ?string
+    {
+        $domains = app(Domains::class);
+        foreach ([$this->folder?->domain_id, $this->domain_id, $this->uploader?->default_domain_id] as $id) {
+            if ($domains->usableId($id) !== null) {
+                return $id;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether the folder this file is in decides its domain, so it cannot be moved on its own. */
+    public function isDomainLocked(): bool
+    {
+        return app(Domains::class)->usableId($this->folder?->domain_id) !== null;
+    }
+
     public function getHostAttribute(): string
     {
-        return app(Domains::class)->imageHost($this->domain_id);
+        return app(Domains::class)->imageHost($this->effectiveDomainId());
     }
 
     public function getOriginalSizeAttribute(): int

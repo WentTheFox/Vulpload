@@ -66,6 +66,7 @@ Route::middleware('app.host')->group(function () {
             Route::get('/uploads/list', [UploadsController::class, 'list']);
             Route::post('/uploads/upload', [UploadsController::class, 'upload']);
             Route::post('/uploads/regen', [UploadsController::class, 'regen']);
+            Route::post('/uploads/move', [UploadsController::class, 'move']);
             Route::post('/uploads/wipe', [UploadsController::class, 'wipe']);
 
             Route::get('/uploads/folders', [UploadFoldersController::class, 'tree']);

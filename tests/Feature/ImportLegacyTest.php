@@ -152,7 +152,7 @@ class ImportLegacyTest extends TestCase
         $this->assertSame('https://i.files.example.org', $upload->host);
 
         // And the old links resolve
-        $this->get("/s/$token")->assertOk()->assertSee('Parent');
+        $this->get("https://i.files.example.org/s/$token")->assertOk()->assertSee('Parent');
         $this->deleteJson('/api/upload/del-1')->assertOk();
     }
 

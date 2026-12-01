@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Trash2, Upload } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
+import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BFormSelect, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder, UploadItem, UploadListing } from '../lib/types';
 import { ApiError, del, get, post, put } from '../lib/api';
 import { t } from '../lib/i18n';
@@ -218,6 +218,26 @@ function toggle(id: string) {
   selected.value = next;
 }
 
+// ---- moving files to another domain
+const moveTarget = ref('');
+const moveOptions = computed(() => [{ value: '', text: t('move-default') }, ...props.boot.domains.map((d) => ({ value: d.id, text: d.host }))]);
+const moveNotice = ref<string | null>(null);
+
+async function moveFiles() {
+  const ids = [...selected.value];
+  moveNotice.value = null;
+  try {
+    const params = new URLSearchParams({ page: String(page.value), orderby: orderby.value });
+    if (folderId.value) params.set('folder', folderId.value);
+    const result = await post<UploadListing & { moved: number; skipped: number }>(`/uploads/move?${params}`, { ids, domain_id: moveTarget.value || null });
+    listing.value = result;
+    selected.value = new Set();
+    moveNotice.value = result.skipped ? t('moved-some', { moved: result.moved, skipped: result.skipped }) : t('moved', { count: result.moved });
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+
 async function deleteFiles() {
   const ids = pendingDelete.value.map((u) => u.id);
   try {
@@ -319,7 +339,12 @@ onBeforeUnmount(() => {
       <BButton v-if="selected.size" size="sm" variant="danger" @click="askDelete((listing?.uploads ?? []).filter((u) => selected.has(u.id)))">
         {{ t('delete-selected', { count: selected.size }) }}
       </BButton>
+      <template v-if="selected.size && boot.domains.length">
+        <BFormSelect v-model="moveTarget" size="sm" class="w-auto" :options="moveOptions" :aria-label="t('move-domain')" />
+        <BButton size="sm" variant="outline-primary" @click="moveFiles">{{ t('move-selected', { count: selected.size }) }}</BButton>
+      </template>
     </div>
+    <BAlert :model-value="moveNotice !== null" variant="success" dismissible @close="moveNotice = null">{{ moveNotice }}</BAlert>
 
     <div :style="{ opacity: loading ? 0.5 : 1 }">
       <UploadGrid v-if="listing && listing.uploads.length" :uploads="listing.uploads" :selected="selected" @toggle="toggle" @delete="(u) => askDelete([u])" />

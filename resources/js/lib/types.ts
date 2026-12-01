@@ -37,6 +37,8 @@ export interface UploadItem {
   readable_additional_size: string;
   uploaded_at: string | null;
   is_video: boolean;
+  domain_id: string | null;
+  domain_locked: boolean;
   url: string;
   preview_url: string | null;
 }

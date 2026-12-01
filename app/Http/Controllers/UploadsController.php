@@ -6,6 +6,8 @@ use App\Exceptions\NoUploadDomain;
 use App\Models\Upload;
 use App\Models\UploadFolder;
 use App\Models\User;
+use App\Services\CdnPurge;
+use App\Services\Domains;
 use App\Services\UploadService;
 use App\Services\UploadStorage;
 use App\Support\Format;
@@ -50,6 +52,7 @@ class UploadsController extends Controller
     {
         $names = $upload->getFilenames();
         $host = $upload->host;
+        $domains = app(Domains::class);
 
         return [
             'id' => $upload->id,
@@ -64,6 +67,9 @@ class UploadsController extends Controller
             'readable_additional_size' => Format::bytes($upload->additional_size),
             'uploaded_at' => $upload->uploaded_at?->toIso8601String(),
             'is_video' => $upload->isVideo(),
+            // The domain it is served from, and whether its folder decides that (so it cannot be moved on its own)
+            'domain_id' => $domains->usableId($upload->effectiveDomainId()),
+            'domain_locked' => $upload->isDomainLocked(),
             'url' => "$host/{$names['full']}",
             'preview_url' => $upload->hasPreviewFile() ? "$host/{$names['preview']}" : null,
         ];
@@ -79,7 +85,7 @@ class UploadsController extends Controller
         }
 
         [$field, $dir] = self::ordering($request);
-        $page = $user->uploads()->where('folder_id', $folder?->id)->orderBy($field, $dir)->orderBy('id')->paginate(25);
+        $page = $user->uploads()->with('folder', 'uploader')->where('folder_id', $folder?->id)->orderBy($field, $dir)->orderBy('id')->paginate(25);
 
         return [
             'uploads' => $page->getCollection()->map(fn (Upload $u) => $this->uploadJson($u))->values(),
@@ -144,6 +150,45 @@ class UploadsController extends Controller
         } catch (NoUploadDomain $e) {
             return Response::fail($e->getMessage());
         }
+    }
+
+    /**
+     * Moves the signed-in user's own files to another verified domain (null = back to the account's default): their URLs change,
+     * the old ones stop working and are purged from the CDN of the domain they leave. A file whose folder has a domain follows
+     * the folder and stays where it is; the answer says how many moved.
+     */
+    public function move(Request $request, Domains $domains, CdnPurge $purge)
+    {
+        $data = $request->validate([
+            'ids' => 'bail|required|array|min:1|max:200',
+            'ids.*' => 'bail|required|uuid',
+            'domain_id' => 'bail|nullable|uuid',
+        ]);
+        $domainId = $data['domain_id'] ?? null;
+        if ($domainId !== null && $domains->usableId($domainId) === null) {
+            return Response::fail(__('uploads.domain-not-found'));
+        }
+        $user = $this->user();
+
+        $uploads = $user->uploads()->with('folder', 'uploader')->whereIn('id', $data['ids'])->get();
+        if ($uploads->isEmpty()) {
+            return Response::fail(__('uploads.wipe-notfound'), code: 404);
+        }
+
+        $movable = $uploads->reject(fn (Upload $u) => $u->isDomainLocked());
+        if ($movable->isEmpty()) {
+            return Response::fail(__('uploads.move-locked'));
+        }
+        foreach ($movable as $upload) {
+            $before = $upload->effectiveDomainId();
+            $upload->domain_id = $domainId;
+            $upload->save();
+            if ($before !== $upload->effectiveDomainId()) {
+                $purge->forgetOn($upload, $before);
+            }
+        }
+
+        return Response::done($this->listing($request, $user) + ['moved' => $movable->count(), 'skipped' => $uploads->count() - $movable->count()]);
     }
 
     /** Deletes the signed-in user's own files among the given ids; other people's ids are ignored like unknown ones. */

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\ImageUploadKey;
+use App\Models\Upload;
 use App\Models\UploadFolder;
 use App\Models\User;
+use App\Services\CdnPurge;
 use App\Services\Domains;
 use App\Support\Response;
 use Illuminate\Http\Request;
@@ -138,14 +140,34 @@ class UploadFoldersController extends Controller
             }
             $folder->domain_id = $domainId;
         }
+        $moved = $folder->isDirty('domain_id') ? $this->effectiveDomains($folder) : null;
         foreach (['disable_thumbnails', 'disable_conversion'] as $flag) {
             if (array_key_exists($flag, $validated)) {
                 $folder->$flag = $validated[$flag];
             }
         }
         $folder->save();
+        if ($moved !== null) {
+            $this->purgeMoved($folder, $moved);
+        }
 
         return Response::done($this->folderJson($folder));
+    }
+
+    /** @return array<string, string|null> upload id => the domain it is served from now, for the files in this folder */
+    private function effectiveDomains(UploadFolder $folder): array
+    {
+        return $folder->uploads()->with('folder', 'uploader')->get()->mapWithKeys(fn (Upload $u) => [$u->id => $u->effectiveDomainId()])->all();
+    }
+
+    /** The files whose domain changed with the folder's are no longer served on the old one: purge it from the CDN there. */
+    private function purgeMoved(UploadFolder $folder, array $before): void
+    {
+        foreach ($folder->uploads()->with('folder', 'uploader')->get() as $upload) {
+            if (array_key_exists($upload->id, $before) && $before[$upload->id] !== $upload->effectiveDomainId()) {
+                app(CdnPurge::class)->forgetOn($upload, $before[$upload->id]);
+            }
+        }
     }
 
     public function destroy(string $id)

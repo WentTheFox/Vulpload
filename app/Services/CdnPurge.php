@@ -22,13 +22,19 @@ class CdnPurge
 
     public function forget(Upload $upload): void
     {
-        $host = $this->domains->cdnHost($upload->domain_id);
+        $this->forgetOn($upload, $upload->effectiveDomainId());
+    }
+
+    /** Purges what the upload is cached under on a given domain: the one it is deleted from, or the one it just left. */
+    public function forgetOn(Upload $upload, ?string $domainId): void
+    {
+        $host = $this->domains->cdnHost($domainId);
         if ($host === null) {
             return;
         }
 
         foreach ($upload->cdnUrls($host) as $url) {
-            $this->pending[$upload->domain_id][$url] = true;
+            $this->pending[$domainId][$url] = true;
         }
 
         if (! $this->armed) {

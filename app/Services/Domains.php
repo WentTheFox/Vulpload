@@ -80,6 +80,15 @@ class Domains
         return config('vulpload.image_scheme').'://'.($this->hostFor($domainId) ?: 'localhost');
     }
 
+    /**
+     * Whether a file (or share page) that belongs to this domain may be answered on this host: its own name or an alias. A null
+     * domain is the APP_URL host, where files uploaded before domains existed were served.
+     */
+    public function servesFrom(?string $domainId, string $host): bool
+    {
+        return $domainId === null ? strtolower($host) === $this->appHost() : $this->idForHost($host) === $domainId;
+    }
+
     /** The id of the verified custom domain this host belongs to (its own name or an alias), if there is one. */
     public function idForHost(?string $host): ?string
     {

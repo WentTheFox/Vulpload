@@ -39,6 +39,17 @@ domain** (there is no instance-wide default one), taken from, in this order: the
 refused with HTTP 422 (the dashboard shows the same message), so no file ever gets a URL on a host that serves no files.
 The root of the dashboard has no domain, so files are uploaded into folders that have one.
 
+**A file is served from one domain only.** nginx does not hand out the uploads folder by itself: every `/{name}.{ext}` request
+goes to the application, which answers it (with `X-Accel-Redirect`, so nginx still does the sending) only on the host of the
+domain the file belongs to (or an alias of it), and with 404 on any other. That domain is, in this order: the domain of the
+folder the file is in, the domain it was uploaded to (or moved to, see below), the account's default domain. A shared folder's
+page (`/s/<token>`) and its files follow the same rule, using the folder's domain, else its owner's default. Files that are in the
+uploads folder but that no upload owns (put there by hand) stay available on every host as before. Uploads from before domains
+existed that have no domain, with no account default set, are still answered on the `APP_URL` host.
+Files can be **moved** to another verified domain from the uploads page (select files, choose the domain, *Move*; "Account default" lets
+them follow the default again). Their URLs change and the old ones stop working (and are purged from Cloudflare when the domain they
+leave has credentials); a file in a folder that has a domain follows the folder, so change the folder's domain instead.
+
 A domain is **verified** when its hostname answers a request for
 `/.well-known/vulpload-verification.txt` with the domain's own token. That is an HTTP round trip through the real path
 (public DNS, any proxy in front such as Cloudflare, the web server), so it works wherever the domain really reaches this
