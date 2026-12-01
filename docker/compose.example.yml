@@ -27,6 +27,19 @@ services:
       - uploads:/var/www/html/storage/app/uploads
     depends_on: [postgres, valkey]
 
+  # Hourly re-check of the custom domains (domains:reverify); needs the same environment as fpm
+  scheduler:
+    image: ghcr.io/wentthefox/vulpload-fpm:latest
+    restart: unless-stopped
+    command: php artisan schedule:work
+    env_file: ../.env
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: valkey
+    volumes:
+      - uploads:/var/www/html/storage/app/uploads
+    depends_on: [postgres, valkey]
+
   # nginx shares the network namespace of fpm: it reaches PHP-FPM on 127.0.0.1:9000 and is reached as fpm:8080
   web:
     image: ghcr.io/wentthefox/vulpload-web:latest

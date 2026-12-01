@@ -18,6 +18,14 @@ return new class extends Migration
             $table->timestamp('verified_at')->nullable();
             $table->timestamp('last_checked_at')->nullable();
             $table->json('last_check')->nullable();
+            // Who added the domain; they are the one told when it breaks. Null: every admin is.
+            $table->foreignUuid('created_by')->nullable()->constrained('users')->nullOnDelete();
+            // Consecutive failed scheduled probes (domains:reverify); reset by a passing one
+            $table->unsignedSmallInteger('failed_checks')->default(0);
+            // Set after enough consecutive failures, cleared by a passing check; uploads to the domain are refused meanwhile
+            $table->timestamp('misconfigured_at')->nullable();
+            // When the owner was told about the current outage (once per outage)
+            $table->timestamp('notified_at')->nullable();
             $table->timestamps();
         });
 

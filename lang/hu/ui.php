@@ -124,4 +124,7 @@ return [
     'domain-last-checked' => 'Utoljára ellenőrizve: :date',
     'domain-delete-title' => ':host eltávolítása',
     'domain-delete-text' => 'A domain megszűnik működni a megosztási hivatkozásoknál és a fájloknál. A mappák vagy fájlok által használt domainek nem távolíthatók el.',
+    'domain-misconfigured' => 'Hibás beállítás — a feltöltés szünetel',
+    'domain-misconfigured-short' => 'hibás beállítás, a feltöltés szünetel',
+    'domain-misconfigured-help' => 'Ez a domain :count óránkénti ellenőrzésen is megbukott egymás után, ezért új feltöltéseket nem fogad. A meglévő megosztási hivatkozások és fájlok továbbra is működnek. Javítsd a domain beállítását és ellenőrizd újra, vagy várj: óránként ellenőrizzük, és a feltöltés újraindul, amint sikeres.',
 ];

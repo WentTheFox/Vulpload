@@ -7,7 +7,7 @@ import type { BootData } from '../../resources/js/lib/types';
 
 const boot: BootData = {
   user: { name: 'Me', email: 'me@example.com', lang: 'en', is_admin: true },
-  root_key: 'secret-root-key', max_file_bytes: 1048576, default_domain: 'example.test', domains: [{ id: 'd1', host: 'example.org' }],
+  root_key: 'secret-root-key', max_file_bytes: 1048576, default_domain: 'example.test', domains: [{ id: 'd1', host: 'example.org', misconfigured: false }],
   languages: { en: 'English', hu: 'Magyar' }, api_docs_url: '/docs/api', locale: 'en', messages: {},
 };
 

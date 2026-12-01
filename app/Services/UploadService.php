@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\DomainMisconfigured;
 use App\Exceptions\NoUploadDomain;
 use App\Models\Upload;
 use App\Models\UploadFolder;
@@ -46,7 +47,11 @@ class UploadService
     public function store(UploadedFile $file, User $user, ?UploadFolder $folder, ?string $domainId = null): array
     {
         // A folder's domain decides; without a folder, the one the caller resolved. No verified domain, no upload.
-        $domainId = $this->domains->usableId($folder?->domain_id ?? $domainId) ?? throw new NoUploadDomain;
+        $wanted = $folder?->domain_id ?? $domainId;
+        if ($this->domains->blocksUploads($wanted)) {
+            throw new DomainMisconfigured($this->domains->hostFor($wanted));
+        }
+        $domainId = $this->domains->usableId($wanted) ?? throw new NoUploadDomain;
 
         $disableThumbnails = $folder?->disable_thumbnails ?? false;
         $disableConversion = $folder?->disable_conversion ?? false;

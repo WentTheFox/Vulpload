@@ -47,7 +47,7 @@
                 },
                 "responses": {
                     "422": {
-                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`).",
+                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -206,7 +206,7 @@
                 },
                 "responses": {
                     "422": {
-                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`).",
+                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).",
                         "content": {
                             "application/json": {
                                 "schema": {

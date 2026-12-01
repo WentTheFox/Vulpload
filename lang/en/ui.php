@@ -124,4 +124,7 @@ return [
     'domain-last-checked' => 'Last checked: :date',
     'domain-delete-title' => 'Remove :host',
     'domain-delete-text' => 'The domain stops working for share links and files. Domains used by folders or files cannot be removed.',
+    'domain-misconfigured' => 'Misconfigured — uploads paused',
+    'domain-misconfigured-short' => 'misconfigured, uploads paused',
+    'domain-misconfigured-help' => 'This domain failed :count hourly checks in a row, so new uploads to it are refused. Existing share links and files keep working. Fix the domain\'s setup and check again, or wait: it is probed every hour and uploads resume as soon as it passes.',
 ];

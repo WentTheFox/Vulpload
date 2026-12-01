@@ -3,7 +3,7 @@ export interface BootData {
   root_key: string | null;
   max_file_bytes: number;
   default_domain: string;
-  domains: { id: string; host: string }[];
+  domains: { id: string; host: string; misconfigured: boolean }[];
   languages: Record<string, string>;
   api_docs_url: string;
   locale: string;
@@ -84,4 +84,7 @@ export interface DomainItem {
   last_checked_at: string | null;
   checks: DomainCheck[];
   in_use: boolean;
+  misconfigured: boolean;
+  misconfigured_at: string | null;
+  failed_checks: number;
 }

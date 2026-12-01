@@ -35,7 +35,7 @@ async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
 
 const domainOptions = computed(() => [
   { value: '', text: t('folder-domain-none') },
-  ...props.boot.domains.map((d) => ({ value: d.id, text: d.host })),
+  ...props.boot.domains.map((d) => ({ value: d.id, text: d.misconfigured ? `${d.host} (${t('domain-misconfigured-short')})` : d.host })),
 ]);
 
 async function setDomain(domainId: string | null) {

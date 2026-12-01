@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasUuidKey;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -20,7 +21,7 @@ use Laravel\Passkeys\PasskeyAuthenticatable;
  * @property string|null $two_factor_secret
  * @property CarbonInterface|null $two_factor_confirmed_at
  */
-class User extends Authenticatable implements PasskeyUser
+class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     use HasUuidKey, Notifiable, PasskeyAuthenticatable;
 
@@ -68,6 +69,12 @@ class User extends Authenticatable implements PasskeyUser
     public function uploads(): HasMany
     {
         return $this->hasMany(Upload::class, 'uploaded_by', 'id');
+    }
+
+    /** The language of the mails sent to this account. */
+    public function preferredLocale(): string
+    {
+        return $this->lang;
     }
 
     public function hasTwoFactorEnabled(): bool

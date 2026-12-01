@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Http;
  *
  * The host is chosen by an admin, so the request is not made to private or reserved addresses, never follows a
  * redirect to another host, and reads little. A failing check never withdraws an earlier verification: every URL built
- * from the domain would flip on a transient failure. The result shows the problem; removing the domain ends it.
+ * from the domain would flip on a transient failure. Repeated failures of the scheduled probes only flag the domain as
+ * misconfigured, which refuses new uploads to it (see probe()); removing the domain ends it.
  */
 class DomainVerifier
 {
@@ -32,7 +33,11 @@ class DomainVerifier
         return array_map(fn (string $name) => $this->checkName($name, $domain->verification_token), [$domain->host, $domain->filesHost()]);
     }
 
-    /** Checks both names and stores the outcome; a domain becomes verified when every check passes. */
+    /**
+     * A manual check (the admin's "Check DNS" button). A domain that is not verified yet becomes verified when every
+     * check passes; a pass also clears a misconfiguration flag at once. A failure only shows its result: it neither
+     * withdraws a verification nor counts towards the flag, which is the scheduled probes' decision (see probe()).
+     */
     public function verify(Domain $domain): Domain
     {
         $checks = $this->checks($domain);
@@ -40,10 +45,48 @@ class DomainVerifier
         $domain->last_checked_at = now();
         if (collect($checks)->every(fn ($c) => $c['ok'])) {
             $domain->verified_at ??= now();
+            $this->recover($domain);
         }
         $domain->save();
 
         return $domain;
+    }
+
+    /**
+     * One scheduled probe of a verified domain. A passing probe resets the failure count and clears the flag; every
+     * failing one adds to the count, and the domain is flagged misconfigured when the threshold of consecutive failures
+     * is reached. The verification itself stays: URLs keep working, only new uploads to the domain are refused.
+     * Returns true when this probe is the one that flagged the domain.
+     */
+    public function probe(Domain $domain): bool
+    {
+        $checks = $this->checks($domain);
+        $domain->last_check = $checks;
+        $domain->last_checked_at = now();
+
+        if (collect($checks)->every(fn ($c) => $c['ok'])) {
+            $this->recover($domain);
+            $domain->save();
+
+            return false;
+        }
+
+        $domain->failed_checks++;
+        $newlyFlagged = false;
+        if ($domain->failed_checks >= max(1, (int) config('vulpload.domain_failure_threshold')) && ! $domain->isMisconfigured()) {
+            $domain->misconfigured_at = now();
+            $newlyFlagged = true;
+        }
+        $domain->save();
+
+        return $newlyFlagged;
+    }
+
+    private function recover(Domain $domain): void
+    {
+        $domain->failed_checks = 0;
+        $domain->misconfigured_at = null;
+        $domain->notified_at = null; // a later outage is a new one, and gets its own message
     }
 
     private function checkName(string $name, string $token): array

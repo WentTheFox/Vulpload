@@ -30,7 +30,7 @@ class UploadApiController extends Controller
     #[ApiResponse(status: 200, type: 'array{id: string, full: string, full_png: string|null, full_jpg: string|null, preview: string, delete_url: string}', description: 'URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads. full_jpg is null for video uploads; preview is a frame of the video, or the full file URL when no frame could be taken. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.')]
     #[ApiResponse(status: 400, type: 'array<string, list<string>>', description: 'Validation errors keyed by field name.')]
     #[ApiResponse(status: 401, description: 'Invalid or missing upload key.')]
-    #[ApiResponse(status: 422, description: 'Uploading the file would exceed the account\'s storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`).')]
+    #[ApiResponse(status: 422, description: 'Uploading the file would exceed the account\'s storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).')]
     public function upload(Request $request): JsonResponse
     {
         $rules = [
@@ -62,7 +62,7 @@ class UploadApiController extends Controller
     #[ApiResponse(status: 200, type: 'array{id: string, full: string, full_png: string|null, full_jpg: string|null, preview: string, delete_url: string}', description: 'URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads and for uploads into a folder with conversion disabled. full_jpg is null when the target folder has conversion disabled or the file is a video. preview falls back to the full file URL when the target folder has thumbnails disabled or no thumbnail could be made. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.')]
     #[ApiResponse(status: 400, type: 'array<string, list<string>>', description: 'Validation errors keyed by field name.')]
     #[ApiResponse(status: 401, description: 'Invalid or unrecognized key.')]
-    #[ApiResponse(status: 422, description: 'Uploading the file would exceed the account\'s storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`).')]
+    #[ApiResponse(status: 422, description: 'Uploading the file would exceed the account\'s storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).')]
     public function uploadByKey(Request $request, string $key): JsonResponse
     {
         $uploadKey = ImageUploadKey::where('upload_key', $key)->with('folder')->first();

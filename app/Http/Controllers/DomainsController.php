@@ -25,6 +25,9 @@ class DomainsController extends Controller
             'last_checked_at' => $domain->last_checked_at?->toIso8601String(),
             'checks' => $domain->last_check ?? [],
             'in_use' => $domain->isInUse(),
+            'misconfigured' => $domain->isMisconfigured(),
+            'misconfigured_at' => $domain->misconfigured_at?->toIso8601String(),
+            'failed_checks' => $domain->failed_checks,
         ];
     }
 
@@ -51,7 +54,7 @@ class DomainsController extends Controller
             ],
         ]);
 
-        $domain = Domain::create(['host' => $data['host']]);
+        $domain = Domain::create(['host' => $data['host'], 'created_by' => $request->user()->id]);
 
         return Response::done($this->json($domain));
     }

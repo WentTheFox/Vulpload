@@ -20,7 +20,7 @@ class AppController extends Controller
             'root_key' => $user->rootImageUploadKey()->value('upload_key'),
             'max_file_bytes' => UploadStorage::maxFileBytes(),
             'default_domain' => $domains->appHost(),
-            'domains' => collect($domains->verified())->map(fn ($host, $id) => ['id' => $id, 'host' => $host])->values(),
+            'domains' => collect($domains->verified())->map(fn ($host, $id) => ['id' => $id, 'host' => $host, 'misconfigured' => $domains->blocksUploads($id)])->values(),
             'languages' => config('vulpload.languages'),
             'api_docs_url' => url('/docs/api'),
             'locale' => app()->getLocale(),

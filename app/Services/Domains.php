@@ -24,11 +24,11 @@ class Domains
         return $this->appHost();
     }
 
-    /** @return array<string, array{host: string, verified: bool}> every custom domain, by id (cached briefly) */
+    /** @return array<string, array{host: string, verified: bool, misconfigured: bool}> every custom domain, by id (cached briefly) */
     private function all(): array
     {
         return Cache::remember(Domain::CACHE_KEY, 300, fn () => Domain::query()->get()->mapWithKeys(
-            fn (Domain $d) => [$d->id => ['host' => $d->host, 'verified' => $d->isVerified()]]
+            fn (Domain $d) => [$d->id => ['host' => $d->host, 'verified' => $d->isVerified(), 'misconfigured' => $d->isMisconfigured()]]
         )->all());
     }
 
@@ -45,6 +45,14 @@ class Domains
     public function usableId(?string $domainId): ?string
     {
         return $domainId !== null && isset($this->verified()[$domainId]) ? $domainId : null;
+    }
+
+    /** Whether new uploads are refused for this domain: it is verified but its scheduled probes keep failing. */
+    public function blocksUploads(?string $domainId): bool
+    {
+        $domain = $domainId !== null ? ($this->all()[$domainId] ?? null) : null;
+
+        return $domain !== null && $domain['verified'] && $domain['misconfigured'];
     }
 
     /** The host a domain id stands for; the default domain for null, an unknown id or one that is no longer verified. */

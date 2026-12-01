@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Models\Concerns\HasUuidKey;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -18,6 +20,10 @@ use Illuminate\Support\Str;
  * @property CarbonInterface|null $verified_at
  * @property CarbonInterface|null $last_checked_at
  * @property array|null $last_check
+ * @property string|null $created_by Who added the domain; told when it breaks
+ * @property int $failed_checks Consecutive failed probes
+ * @property CarbonInterface|null $misconfigured_at Set after enough consecutive failed probes; uploads to the domain are refused while it is
+ * @property CarbonInterface|null $notified_at When the owner was told about the current outage (once per outage)
  */
 class Domain extends Model
 {
@@ -25,11 +31,14 @@ class Domain extends Model
 
     public const CACHE_KEY = 'vulpload.domains';
 
-    protected $fillable = ['host', 'verification_token', 'verified_at', 'last_checked_at', 'last_check'];
+    protected $fillable = ['host', 'verification_token', 'created_by', 'verified_at', 'last_checked_at', 'last_check', 'failed_checks', 'misconfigured_at', 'notified_at'];
 
     protected function casts(): array
     {
-        return ['verified_at' => 'datetime', 'last_checked_at' => 'datetime', 'last_check' => 'array'];
+        return [
+            'verified_at' => 'datetime', 'last_checked_at' => 'datetime', 'last_check' => 'array',
+            'misconfigured_at' => 'datetime', 'notified_at' => 'datetime', 'failed_checks' => 'int',
+        ];
     }
 
     protected static function booted(): void
@@ -38,6 +47,24 @@ class Domain extends Model
         $forget = fn () => Cache::forget(self::CACHE_KEY);
         static::saved($forget);
         static::deleted($forget);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function isMisconfigured(): bool
+    {
+        return $this->misconfigured_at !== null;
+    }
+
+    /** Who to tell when this domain breaks: whoever added it, or every admin when they are gone (or it was carried over). */
+    public function owners(): Collection
+    {
+        $creator = $this->creator;
+
+        return $creator !== null ? new Collection([$creator]) : User::where('is_admin', true)->get();
     }
 
     /** Whether any folder or upload refers to this domain, so removing it would change URLs. */

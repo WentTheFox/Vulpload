@@ -15,6 +15,9 @@ return [
     // ffmpeg takes the thumbnail of uploaded videos; without it videos simply have no thumbnail
     'ffmpeg_binary' => env('FFMPEG_BINARY', 'ffmpeg'),
 
+    // Consecutive failed hourly probes (domains:reverify) before a custom domain is flagged misconfigured
+    'domain_failure_threshold' => 3,
+
     'languages' => ['en' => 'English', 'hu' => 'Magyar'],
     'default_share_lang' => 'en',
 ];

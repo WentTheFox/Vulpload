@@ -46,6 +46,14 @@ one; names that resolve to private or reserved addresses are not contacted. Use 
 records. A failing recheck shows what is wrong but does **not** withdraw an earlier verification (every URL built from the
 domain would flip on a transient failure); remove the domain to end it. A domain used by folders or files cannot be removed.
 
+**Monitoring.** Every hour (`php artisan domains:reverify`, scheduled) each verified domain is probed again. After 3
+consecutive failed probes (`vulpload.domain_failure_threshold`) the domain is flagged **misconfigured**: new uploads to
+it are refused (HTTP 422 with the reason; existing share links and files keep working), the Domains page and the folder
+picker show it, and the person who added the domain (every admin, if they are gone or the domain was carried over from
+an earlier deployment) gets one e-mail for the outage. A passing probe, or a passing manual check, clears the flag and
+re-arms the e-mail for the next outage. A probe that could not run at all counts neither way. Mail uses the usual
+`MAIL_*` settings.
+
 The web server has to pass that path to PHP on the `i.` names too (`docker/nginx.conf` does); a proxy or Ingress that
 routes by path must send `/.well-known/vulpload-verification.txt` of each custom domain to this instance.
 
@@ -91,7 +99,7 @@ enough) containers. Files live flat in it (`{name}.{ext}`, `{name}.jpg`, `{name}
 
 `ghcr.io/wentthefox/vulpload-fpm` and `ghcr.io/wentthefox/vulpload-web` (multi-arch), built by `.github/workflows/images.yml`
 from `docker/Dockerfile`. Run both in the same pod/network namespace (nginx talks to `127.0.0.1:9000`). `GET /health` returns 200.
-No worker or scheduler is needed.
+No queue worker is needed. The scheduler is: it re-probes every verified custom domain hourly (`domains:reverify`, see below), so run `php artisan schedule:work` in a third container of the same image, or call `php artisan schedule:run` from cron every minute.
 
 ## Commands
 

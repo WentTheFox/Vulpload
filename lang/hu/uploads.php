@@ -8,4 +8,5 @@ return [
     'upload-over-quota' => 'A feltöltés túllépné a(z) :max maximálisan feltölthető mennyiséget. Törölj néhány fájlt, és próbáld újra.',
     'domain-not-found' => 'A kiválasztott domain nem létezik vagy nincs ellenőrizve.',
     'no-domain' => 'A feltöltéshez domain kell. Adj hozzá egyet a Domainek oldalon, válaszd ki a mappához, vagy a https://<a te domained>/api/upload címre küldd a feltöltést.',
+    'domain-misconfigured' => 'A(z) :host domainre a feltöltés szünetel: a domain már nem éri el ezt a példányt. Egy adminisztrátor értesítést kapott; a javítás után a feltöltés újraindul.',
 ];

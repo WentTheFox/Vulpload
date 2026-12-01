@@ -81,7 +81,8 @@ onMounted(() => guard(load));
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <h3 class="h5 mb-0">
             {{ domain.host }}
-            <BBadge :variant="domain.verified ? 'success' : 'warning'">{{ domain.verified ? t('domain-verified') : t('domain-pending') }}</BBadge>
+            <BBadge v-if="domain.misconfigured" variant="danger">{{ t('domain-misconfigured') }}</BBadge>
+            <BBadge v-else :variant="domain.verified ? 'success' : 'warning'">{{ domain.verified ? t('domain-verified') : t('domain-pending') }}</BBadge>
           </h3>
           <span class="d-flex gap-2">
             <BButton size="sm" variant="primary" :disabled="busy === domain.id" @click="verify(domain)">
@@ -92,6 +93,7 @@ onMounted(() => guard(load));
           </span>
         </div>
 
+        <BAlert :model-value="domain.misconfigured" variant="danger" class="mt-3 mb-0">{{ t('domain-misconfigured-help', { count: domain.failed_checks }) }}</BAlert>
         <p class="small mt-3 mb-1">{{ t('domain-dns-help', { target }) }}</p>
         <table class="table table-sm align-middle mb-2">
           <thead><tr><th>{{ t('domain-record-name') }}</th><th>{{ t('domain-record-type') }}</th><th>{{ t('domain-record-value') }}</th><th /></tr></thead>
