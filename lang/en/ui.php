@@ -108,6 +108,7 @@ return [
     'confirm-password-text' => 'For your security, enter your password to continue.',
     'nav-domains' => 'Domains',
     'folder-settings-domain' => 'Domain for the share link and the files',
+    'folder-domain-none' => 'None (no uploads until a domain is chosen)',
     'domains-heading' => 'Custom domains',
     'domains-help' => 'Add a domain, point its DNS at this instance, and folders can use it for their share links and files. Each domain serves share pages and the upload API on the domain itself, and the files on i.<domain>.',
     'domains-none' => 'No custom domains yet.',

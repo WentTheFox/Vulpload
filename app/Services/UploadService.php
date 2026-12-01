@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\NoUploadDomain;
 use App\Models\Upload;
 use App\Models\UploadFolder;
 use App\Models\User;
@@ -16,6 +17,7 @@ class UploadService
     public function __construct(
         private readonly UploadStorage $storage,
         private readonly ImageProcessor $images,
+        private readonly Domains $domains,
     ) {}
 
     public function usedBytes(User $user): int
@@ -43,6 +45,9 @@ class UploadService
      */
     public function store(UploadedFile $file, User $user, ?UploadFolder $folder, ?string $domainId = null): array
     {
+        // A folder's domain decides; without a folder, the one the caller resolved. No verified domain, no upload.
+        $domainId = $this->domains->usableId($folder?->domain_id ?? $domainId) ?? throw new NoUploadDomain;
+
         $disableThumbnails = $folder?->disable_thumbnails ?? false;
         $disableConversion = $folder?->disable_conversion ?? false;
 
@@ -65,7 +70,7 @@ class UploadService
         $upload->orig_filename = $file->getClientOriginalName();
         $upload->mimetype = $file->getMimeType() ?? 'application/octet-stream';
         $upload->uploaded_at = now();
-        $upload->domain_id = $folder?->domain_id ?? $domainId;
+        $upload->domain_id = $domainId;
         if ($isVideo) {
             $upload->width = $upload->height = null;
         } else {

@@ -29,6 +29,12 @@ abstract class TestCase extends BaseTestCase
         return Domain::create(['host' => $host, 'verified_at' => $verified ? now() : null]);
     }
 
+    /** The verified domain most tests upload to: there is no default domain, so an upload needs one. */
+    protected function uploadDomain(): Domain
+    {
+        return Domain::firstOrCreate(['host' => 'files.example'], ['verified_at' => now()]);
+    }
+
     protected function tearDown(): void
     {
         if ($this->uploadsPath !== '' && is_dir($this->uploadsPath)) {

@@ -38,6 +38,15 @@ class Domains
         return array_map(fn ($d) => $d['host'], array_filter($this->all(), fn ($d) => $d['verified']));
     }
 
+    /**
+     * The id if it is a verified custom domain a new upload may be served from, otherwise null. The APP_URL host is only
+     * where the dashboard lives: it is not a domain for files or share links, so with no verified domain there is nothing to upload to.
+     */
+    public function usableId(?string $domainId): ?string
+    {
+        return $domainId !== null && isset($this->verified()[$domainId]) ? $domainId : null;
+    }
+
     /** The host a domain id stands for; the default domain for null, an unknown id or one that is no longer verified. */
     public function hostFor(?string $domainId): string
     {

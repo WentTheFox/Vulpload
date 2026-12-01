@@ -108,6 +108,7 @@ return [
     'confirm-password-text' => 'A biztonságod érdekében a folytatáshoz add meg a jelszavad.',
     'nav-domains' => 'Domainek',
     'folder-settings-domain' => 'A megosztási hivatkozás és a fájlok domainje',
+    'folder-domain-none' => 'Nincs (domain kiválasztásáig nem tölthető fel)',
     'domains-heading' => 'Egyéni domainek',
     'domains-help' => 'Adj hozzá egy domaint, irányítsd a DNS-ét erre a példányra, és a mappák használhatják a megosztási hivatkozásaikhoz és a fájljaikhoz. Minden domain a megosztási oldalakat és a feltöltési API-t magán a domainen, a fájlokat az i.<domain> címen szolgálja ki.',
     'domains-none' => 'Még nincsenek egyéni domainek.',

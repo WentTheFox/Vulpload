@@ -46,6 +46,24 @@
                     }
                 },
                 "responses": {
+                    "422": {
+                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "200": {
                         "description": "URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads. full_jpg is null for video uploads; preview is a frame of the video, or the full file URL when no frame could be taken. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.",
                         "content": {
@@ -85,24 +103,6 @@
                                         "full_jpg",
                                         "preview",
                                         "delete_url"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Uploading the file would exceed the account's storage quota.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
                                     ]
                                 }
                             }
@@ -205,6 +205,24 @@
                     }
                 },
                 "responses": {
+                    "422": {
+                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "200": {
                         "description": "URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads and for uploads into a folder with conversion disabled. full_jpg is null when the target folder has conversion disabled or the file is a video. preview falls back to the full file URL when the target folder has thumbnails disabled or no thumbnail could be made. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.",
                         "content": {
@@ -244,24 +262,6 @@
                                         "full_jpg",
                                         "preview",
                                         "delete_url"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Uploading the file would exceed the account's storage quota.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
                                     ]
                                 }
                             }

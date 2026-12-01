@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\NoUploadDomain;
 use App\Models\Upload;
 use App\Models\UploadFolder;
 use App\Models\User;
@@ -138,7 +139,11 @@ class UploadsController extends Controller
             return Response::fail(__('uploads.upload-over-quota', ['max' => Format::bytes($this->uploads->quota())]));
         }
 
-        return Response::done(['upload' => $this->uploads->store($file, $user, $folder)]);
+        try {
+            return Response::done(['upload' => $this->uploads->store($file, $user, $folder)]);
+        } catch (NoUploadDomain $e) {
+            return Response::fail($e->getMessage());
+        }
     }
 
     /** Deletes the signed-in user's own files among the given ids; other people's ids are ignored like unknown ones. */

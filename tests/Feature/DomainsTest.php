@@ -17,6 +17,8 @@ class DomainsTest extends TestCase
 
     private function user(): User
     {
+        $this->uploadDomain();
+
         return User::create(['name' => 'owner', 'email' => 'owner@example.com', 'password' => 'secret-password']);
     }
 
@@ -27,7 +29,7 @@ class DomainsTest extends TestCase
 
     private function sharedFolder(User $user, array $attributes = []): UploadFolder
     {
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Trip', ...$attributes]);
+        $folder = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Trip', ...$attributes]);
         $folder->share_token = UploadFolder::makeShareToken();
         $folder->save();
 
@@ -39,23 +41,34 @@ class DomainsTest extends TestCase
         $this->customDomain();
         $key = $this->user()->rootImageUploadKey()->firstOrFail()->upload_key;
 
-        // The default domain is the host of APP_URL
-        $default = $this->postJson('/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.test/', $default['full']);
-        $this->assertStringStartsWith('https://i.example.test/', $default['preview']);
-
-        // The legacy `domain` parameter picks a verified custom domain
+        // The `domain` parameter picks a verified custom domain
         $custom = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
         $this->assertStringStartsWith('https://i.example.org/', $custom['full']);
+        $this->assertStringStartsWith('https://i.example.org/', $custom['preview']);
         $this->assertSame(Domains::class, get_class(app(Domains::class)));
         $this->assertNotNull(Upload::findOrFail($custom['id'])->domain_id);
+    }
 
-        // Unknown or unverified domains are ignored rather than trusted
-        $this->customDomain('pending.example', false);
+    public function test_there_is_no_default_domain_so_an_upload_without_a_verified_one_is_refused(): void
+    {
+        $user = $this->user();
+        $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
+        $pending = $this->customDomain('pending.example', false);
+        $before = Upload::count();
+
+        // Sent to the APP_URL host (which only hosts the dashboard) with no domain, or naming one that is unknown or unverified
+        $this->postJson('/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertStatus(422)->assertJsonPath('message', __('uploads.no-domain'));
         foreach (['evil.example', 'pending.example'] as $domain) {
-            $other = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => $domain, 'file' => $this->image()])->assertOk()->json();
-            $this->assertStringStartsWith('https://i.example.test/', $other['full']);
+            $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => $domain, 'file' => $this->image()])->assertStatus(422);
         }
+
+        // A folder without a domain, or on one that is not verified, takes no files either, and its key cannot get around that
+        foreach ([null, $pending->id] as $domainId) {
+            $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'F'.($domainId ?? 'none'), 'domain_id' => $domainId]);
+            $folderKey = ImageUploadKey::create(['user_id' => $user->id, 'folder_id' => $folder->id, 'upload_key' => 'key-'.bin2hex(random_bytes(8))])->upload_key;
+            $this->postJson("/api/upload/$folderKey", ['file' => $this->image()])->assertStatus(422);
+        }
+        $this->assertSame($before, Upload::count());
     }
 
     public function test_without_a_domain_parameter_the_file_belongs_to_the_domain_the_request_came_in_on(): void
@@ -71,9 +84,8 @@ class DomainsTest extends TestCase
         $this->assertStringStartsWith('https://i.second.example/', $viaPath['full']);
         $this->assertSame($second->id, Upload::findOrFail($viaPath['id'])->domain_id);
 
-        // The default host stays the default domain, and an explicit parameter still wins
-        $default = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.test/', $default['full']);
+        // The APP_URL host is no domain for files, and an explicit parameter still wins
+        $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertStatus(422);
         $explicit = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
         $this->assertStringStartsWith('https://i.example.org/', $explicit['full']);
     }
@@ -114,7 +126,8 @@ class DomainsTest extends TestCase
         $folder = $this->sharedFolder($user);
 
         foreach (['http://example.test', 'http://example.org', 'http://i.example.org'] as $host) {
-            $this->postJson("$host/api/upload", ['upload_key' => $key, 'file' => $this->image()])->assertOk();
+            // The API serves files from the domain it is called on, so the dashboard host (no domain of its own) has to name one
+            $this->postJson("$host/api/upload", ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk();
             $this->get("$host/s/{$folder->share_token}")->assertOk()->assertSee('Trip');
         }
     }
@@ -124,7 +137,8 @@ class DomainsTest extends TestCase
         $user = $this->user();
         $domain = $this->customDomain();
 
-        $this->assertStringStartsWith('http://example.test/s/', $this->sharedFolder($user)->shareUrl());
+        // A folder without a domain still has a link on the APP_URL host (it can't take files, but an old share keeps working)
+        $this->assertStringStartsWith('http://example.test/s/', $this->sharedFolder($user, ['domain_id' => null])->shareUrl());
         $this->assertStringStartsWith('http://example.org/s/', $this->sharedFolder($user, ['name' => 'S', 'domain_id' => $domain->id])->shareUrl());
     }
 

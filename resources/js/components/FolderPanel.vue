@@ -34,7 +34,7 @@ async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
 }
 
 const domainOptions = computed(() => [
-  { value: '', text: props.boot.default_domain },
+  { value: '', text: t('folder-domain-none') },
   ...props.boot.domains.map((d) => ({ value: d.id, text: d.host })),
 ]);
 

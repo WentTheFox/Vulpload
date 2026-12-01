@@ -22,18 +22,20 @@ Throttled to 400 requests/minute. These paths and the file URLs (`https://i.<dom
 
 | Host | Serves |
 |---|---|
-| the `APP_URL` host (the default domain) | sign-in, dashboard, account and passkeys, **and** everything below |
+| the `APP_URL` host | sign-in, dashboard, account and passkeys, `/health`. **Not** a domain for files or share links: there is no default domain |
 | a custom domain `<domain>` | `/s/*` share pages and `/api/upload*` |
-| `i.<domain>`, for the default and every custom domain | the uploaded files, static, straight from the uploads volume (`docker/nginx.conf`) |
+| `i.<domain>`, for every custom domain | the uploaded files, static, straight from the uploads volume (`docker/nginx.conf`) |
 
 Sign-in is offered on the `APP_URL` host only; everywhere else anything except share links, the upload API, `/health`
 and the files answers 404. Only the `APP_URL` host and verified custom domains are accepted in the `Host` header.
 
 ### Custom domains
 
-Admins add custom domains on the **Domains** page; there is no configuration for them. A folder then picks a domain
-(or the default) for its share link and files, and the legacy `domain` parameter of `POST /api/upload` takes the host
-of a verified one.
+Admins add custom domains on the **Domains** page; there is no configuration for them. **An upload needs a verified
+domain** (there is no default one), taken from, in this order: the folder it goes into (its *Domain* setting), the
+`domain` parameter of `POST /api/upload`, or the domain the request was sent to. Without any of them the upload is
+refused with HTTP 422 (the dashboard shows the same message), so no file ever gets a URL on a host that serves no files.
+The root of the dashboard has no domain, so files are uploaded into folders that have one.
 
 A domain is **verified** when both `<domain>` and `i.<domain>` answer a request for
 `/.well-known/vulpload-verification.txt` with the domain's own token. That is an HTTP round trip through the real path
@@ -52,7 +54,8 @@ routes by path must send `/.well-known/vulpload-verification.txt` of each custom
 Earlier versions took the domains from those variables and flagged uploads and folders as primary or secondary. The
 domains migration reads the two variables **once** (keep them set when you deploy it) and carries the flags over: rows
 that were secondary move to the secondary domain, the others to the primary one, both created as verified domains. A
-domain equal to the `APP_URL` host stays the default domain (no row). The variables can be removed afterwards. Rolling
+domain equal to the `APP_URL` host gets no row (the dashboard host serves no files any more), so rows that were on it end up
+without a domain: give their folders one before uploading again. The variables can be removed afterwards. Rolling
 the migration back restores the flag for rows on the secondary domain.
 
 ### TLS

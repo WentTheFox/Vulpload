@@ -29,12 +29,20 @@ class UploadFoldersTest extends TestCase
 
     private function makeUser(string $name = 'testuser'): User
     {
+        $this->uploadDomain();
+
         return User::create([
             'name' => $name,
             'email' => "$name@example.com",
             'password' => bcrypt('password'),
             'lang' => 'en',
         ]);
+    }
+
+    /** A folder on the verified test domain, for the dashboard uploads that need one (there is no default domain, so the root cannot take files). */
+    private function domainFolder(User $user): UploadFolder
+    {
+        return UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Uploads']);
     }
 
     private function enableUploads(User $user): ImageUploadKey
@@ -58,7 +66,7 @@ class UploadFoldersTest extends TestCase
 
         $response = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertOk();
 
@@ -84,7 +92,7 @@ class UploadFoldersTest extends TestCase
 
         $json = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertOk()->json();
 
@@ -123,7 +131,7 @@ class UploadFoldersTest extends TestCase
 
         $json = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => $webm,
         ])->assertOk()->json();
         $this->trackUploadFiles($json);
@@ -152,7 +160,7 @@ class UploadFoldersTest extends TestCase
         // Just the file type box of an MP4: enough for the type detection, nothing here needs to be playable
         $mp4 = UploadedFile::fake()->createWithContent('clip.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64));
 
-        $json = $this->actingAs($user)->postJson('/uploads/upload', ['file' => $mp4])->assertJson(['status' => true])->json('upload');
+        $json = $this->actingAs($user)->postJson('/uploads/upload', ['file' => $mp4, 'folder' => $this->domainFolder($user)->id])->assertJson(['status' => true])->json('upload');
         $this->trackUploadFiles($json);
 
         $upload = Upload::findOrFail($json['id']);
@@ -171,7 +179,7 @@ class UploadFoldersTest extends TestCase
 
         $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->createWithContent('test.txt', 'not a real file'),
         ])->assertStatus(400);
     }
@@ -186,7 +194,7 @@ class UploadFoldersTest extends TestCase
         $user = $this->makeUser();
         $this->enableUploads($user);
 
-        $folder = new UploadFolder(['user_id' => $user->id, 'name' => 'Sub']);
+        $folder = new UploadFolder(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Sub']);
         $folder->save();
         $folderKey = new ImageUploadKey(['user_id' => $user->id, 'folder_id' => $folder->id]);
         $folderKey->generateUploadKey();
@@ -194,7 +202,7 @@ class UploadFoldersTest extends TestCase
 
         $this->postJson('/api/upload', [
             'upload_key' => $folderKey->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertStatus(401);
     }
@@ -205,6 +213,7 @@ class UploadFoldersTest extends TestCase
         $this->enableUploads($user);
 
         $folder = new UploadFolder([
+            'domain_id' => $this->uploadDomain()->id,
             'user_id' => $user->id,
             'name' => 'TestFolder',
             'disable_thumbnails' => true,
@@ -272,7 +281,7 @@ class UploadFoldersTest extends TestCase
     {
         $this->postJson('/api/upload', [
             'upload_key' => 'not-a-real-key',
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertStatus(401);
 
@@ -287,22 +296,22 @@ class UploadFoldersTest extends TestCase
         $this->actingAs($user);
         $this->enableUploads($user);
 
-        $create = $this->postJson('/uploads/folders', ['name' => 'Screenshots'])->assertOk()->json();
+        $create = $this->postJson('/uploads/folders', ['domain_id' => $this->uploadDomain()->id, 'name' => 'Screenshots'])->assertOk()->json();
         $folderId = $create['id'];
         $this->assertNotEmpty($create['upload_key']);
         $this->assertNotEmpty($create['upload_url']);
         $this->assertStringContainsString($create['upload_key'], $create['upload_url']);
         $this->assertFalse($create['disable_thumbnails']);
         $this->assertFalse($create['disable_conversion']);
-        $this->assertNull($create['domain_id']);
+        $this->assertSame($this->uploadDomain()->id, $create['domain_id']);
 
         // Duplicate sibling name is rejected
-        $this->postJson('/uploads/folders', ['name' => 'Screenshots'])
+        $this->postJson('/uploads/folders', ['domain_id' => $this->uploadDomain()->id, 'name' => 'Screenshots'])
             ->assertStatus(422)
             ->assertJsonPath('status', false);
 
         // Subfolder + upload inside it
-        $sub = $this->postJson('/uploads/folders', ['name' => 'Sub', 'parent_id' => $folderId])->assertOk()->json();
+        $sub = $this->postJson('/uploads/folders', ['domain_id' => $this->uploadDomain()->id, 'name' => 'Sub', 'parent_id' => $folderId])->assertOk()->json();
 
         $folderKey = ImageUploadKey::where('folder_id', $sub['id'])->firstOrFail();
         $uploadResponse = $this->postJson("/api/upload/{$folderKey->upload_key}", [
@@ -351,7 +360,7 @@ class UploadFoldersTest extends TestCase
         $this->actingAs($user);
         $rootKey = $this->enableUploads($user);
 
-        $folder = new UploadFolder(['user_id' => $user->id, 'name' => 'Sub']);
+        $folder = new UploadFolder(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Sub']);
         $folder->save();
         $folderKey = new ImageUploadKey(['user_id' => $user->id, 'folder_id' => $folder->id]);
         $folderKey->generateUploadKey();
@@ -359,7 +368,7 @@ class UploadFoldersTest extends TestCase
 
         $rootUpload = $this->postJson('/api/upload', [
             'upload_key' => $rootKey->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->image('root.png', 10, 10),
         ])->assertOk()->json();
         $this->trackUploadFiles($rootUpload);
@@ -388,11 +397,13 @@ class UploadFoldersTest extends TestCase
         $keyB = $this->enableUploads($userB);
 
         $uploadA = $this->postJson('/api/upload', [
+            'domain' => 'files.example',
             'upload_key' => $keyA->upload_key,
             'file' => UploadedFile::fake()->image('a.png', 10, 10),
         ])->assertOk()->json();
         $this->trackUploadFiles($uploadA);
         $uploadB = $this->postJson('/api/upload', [
+            'domain' => 'files.example',
             'upload_key' => $keyB->upload_key,
             'file' => UploadedFile::fake()->image('b.png', 10, 10),
         ])->assertOk()->json();
@@ -420,8 +431,8 @@ class UploadFoldersTest extends TestCase
     {
         $user = $this->makeUser();
         $this->enableUploads($user);
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Mine']);
-        $foreign = UploadFolder::create(['user_id' => $this->makeUser('other')->id, 'name' => 'Theirs']);
+        $folder = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Mine']);
+        $foreign = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $this->makeUser('other')->id, 'name' => 'Theirs']);
 
         $json = $this->actingAs($user)->postJson('/uploads/upload', [
             'file' => UploadedFile::fake()->image('a.png', 10, 10), 'folder' => $folder->id,
@@ -429,14 +440,14 @@ class UploadFoldersTest extends TestCase
         $this->trackUploadFiles($json);
         $this->assertSame($folder->id, Upload::findOrFail($json['id'])->folder_id);
 
-        $json = $this->actingAs($user)->postJson('/uploads/upload', ['file' => UploadedFile::fake()->image('b.png', 10, 10)])->json('upload');
-        $this->trackUploadFiles($json);
-        $this->assertNull(Upload::findOrFail($json['id'])->folder_id);
+        // The root has no domain (there is no default one), so nothing can be uploaded there from the dashboard
+        $this->actingAs($user)->postJson('/uploads/upload', ['file' => UploadedFile::fake()->image('b.png', 10, 10)])
+            ->assertStatus(422)->assertJson(['status' => false, 'message' => __('uploads.no-domain')]);
 
         $this->actingAs($user)->postJson('/uploads/upload', [
             'file' => UploadedFile::fake()->image('c.png', 10, 10), 'folder' => $foreign->id,
         ])->assertJson(['status' => false]);
-        $this->assertSame(2, Upload::count());
+        $this->assertSame(1, Upload::count());
     }
 
     public function test_admin_upload_rejects_non_images_and_respects_the_quota()
@@ -461,7 +472,7 @@ class UploadFoldersTest extends TestCase
 
         $json = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => 'example.org',
+            'domain' => 'files.example',
             'file' => UploadedFile::fake()->createWithContent('clip.webm', file_get_contents(base_path('tests/Fixtures/test.webm'))),
         ])->assertOk()->json();
         $this->trackUploadFiles($json);
@@ -487,7 +498,7 @@ class UploadFoldersTest extends TestCase
             $this->markTestSkipped('ffmpeg is not installed');
         }
         $user = $this->makeUser();
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Raw', 'disable_thumbnails' => true]);
+        $folder = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Raw', 'disable_thumbnails' => true]);
         $key = new ImageUploadKey(['user_id' => $user->id, 'folder_id' => $folder->id]);
         $key->generateUploadKey();
         $key->save();
@@ -505,12 +516,14 @@ class UploadFoldersTest extends TestCase
     {
         $user = $this->makeUser();
         config(['vulpload.ffmpeg_binary' => '/nonexistent/ffmpeg']);
+        $folder = $this->domainFolder($user);
         $json = $this->actingAs($user)->postJson('/uploads/upload', [
             'file' => UploadedFile::fake()->createWithContent('clip.webm', file_get_contents(base_path('tests/Fixtures/test.webm'))),
+            'folder' => $folder->id,
         ])->json('upload');
         $this->trackUploadFiles($json);
 
-        $item = $this->getJson('/uploads/list')->assertOk()->json('uploads.0');
+        $item = $this->getJson('/uploads/list?folder='.$folder->id)->assertOk()->json('uploads.0');
         $this->assertTrue($item['is_video']);
         $this->assertNull($item['preview_url']);
         $this->assertStringEndsWith('.webm', $item['url']);

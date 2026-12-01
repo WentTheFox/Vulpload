@@ -34,7 +34,7 @@ class SharedUploadFoldersTest extends TestCase
 
     private function folder(User $user, string $name, ?UploadFolder $parent = null): UploadFolder
     {
-        return UploadFolder::create(['user_id' => $user->id, 'name' => $name, 'parent_id' => $parent?->id]);
+        return UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => $name, 'parent_id' => $parent?->id]);
     }
 
     private function upload(User $user, ?UploadFolder $folder, string $name): Upload
@@ -50,6 +50,12 @@ class SharedUploadFoldersTest extends TestCase
         }
 
         return $upload;
+    }
+
+    /** The /s/<token> path of a shared folder: the page answers on every domain, and a request to a custom host would leave the test client there. */
+    private function sharePath(UploadFolder $folder): string
+    {
+        return parse_url($folder->shareUrl(), PHP_URL_PATH);
     }
 
     private function share(User $user, UploadFolder $folder, array $data = []): UploadFolder
@@ -105,7 +111,7 @@ class SharedUploadFoldersTest extends TestCase
         $this->upload($user, $root, 'top.png');
         $this->upload($user, $sub, 'deep.png');
         $this->upload($user, $outside, 'private.png');
-        $this->upload($user, null, 'rootfile.png');
+        $this->upload($user, $this->folder($user, 'Unshared'), 'rootfile.png');
         $root = $this->share($user, $root);
 
         $this->get($root->shareUrl())->assertOk()->assertSee('top.png')->assertSee('Day 1')->assertSee('deep.png')
@@ -172,11 +178,11 @@ class SharedUploadFoldersTest extends TestCase
 
         $folder = $this->share($user, $folder); // a new link replaces the old one
         $this->get("/s/$old")->assertNotFound();
-        $this->get($folder->shareUrl())->assertOk();
+        $this->get($this->sharePath($folder))->assertOk();
 
         $this->actingAs($user)->deleteJson("/uploads/folders/{$folder->id}/share");
         auth()->logout();
-        $this->get($folder->shareUrl())->assertNotFound();
+        $this->get($this->sharePath($folder))->assertNotFound();
     }
 
     public function test_the_viewer_gets_files_inline_with_range_support_and_only_through_the_link(): void
@@ -208,7 +214,7 @@ class SharedUploadFoldersTest extends TestCase
         $upload = $this->upload($user, $folder, 'photo.png');
         $folder = $this->share($user, $folder);
 
-        $response = $this->get($folder->shareUrl())->assertOk()
+        $response = $this->get($this->sharePath($folder))->assertOk()
             ->assertSee('id="gallery"', false)
             ->assertSee("/s/{$folder->share_token}/{$upload->id}/view", false);
         $csp = $response->headers->get('Content-Security-Policy');
@@ -263,13 +269,13 @@ class SharedUploadFoldersTest extends TestCase
         $user = $this->makeUser();
         $folder = $this->share($user, $this->folder($user, 'Trip'));
 
-        $this->get($folder->shareUrl())->assertOk();
+        $this->get($this->sharePath($folder))->assertOk();
         $this->assertSame('en', app()->getLocale());
 
         $this->actingAs($user)->putJson("/uploads/folders/{$folder->id}/share/lang", ['lang' => 'hu'])
             ->assertJson(['status' => true, 'share_lang' => 'hu']);
         auth()->logout();
-        $this->get($folder->shareUrl())->assertOk();
+        $this->get($this->sharePath($folder))->assertOk();
         $this->assertSame('hu', app()->getLocale());
 
         $this->actingAs($user)->putJson("/uploads/folders/{$folder->id}/share/lang", ['lang' => 'en'])
@@ -277,7 +283,7 @@ class SharedUploadFoldersTest extends TestCase
         $this->putJson("/uploads/folders/{$folder->id}/share/lang", ['lang' => 'de'])->assertStatus(422);
         auth()->logout();
 
-        $this->get($folder->shareUrl())->assertOk();
+        $this->get($this->sharePath($folder))->assertOk();
         $this->assertSame('en', app()->getLocale());
         $this->get($folder->shareUrl().'?lang=hu')->assertOk();
         $this->assertSame('hu', app()->getLocale());

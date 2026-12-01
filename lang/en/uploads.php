@@ -7,4 +7,5 @@ return [
     'wipe-notfound' => 'Could not find the specified files.',
     'upload-over-quota' => 'Uploading this would exceed the :max maximum uploadable amount. Delete some files and try again.',
     'domain-not-found' => 'The selected domain does not exist or is not verified.',
+    'no-domain' => 'Uploading needs a domain. Add one under Domains, choose it for the folder, or send the upload to https://<your domain>/api/upload.',
 ];
