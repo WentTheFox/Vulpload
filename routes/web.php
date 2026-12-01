@@ -89,6 +89,7 @@ Route::middleware('app.host')->group(function () {
 
             Route::get('/account/data', [AccountController::class, 'show']);
             Route::put('/account/profile', [AccountController::class, 'profile']);
+            Route::put('/account/default-domain', [AccountController::class, 'defaultDomain']);
             Route::put('/account/password', [AccountController::class, 'password']);
             Route::post('/account/2fa/setup', [AccountController::class, 'twoFactorSetup']);
             Route::post('/account/2fa/confirm', [AccountController::class, 'twoFactorConfirm']);

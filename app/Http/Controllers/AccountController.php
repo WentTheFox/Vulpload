@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Domains;
 use App\Support\Response;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -38,6 +39,7 @@ class AccountController extends Controller
             'email' => $user->email,
             'lang' => $user->lang,
             'is_admin' => $user->is_admin,
+            'default_domain_id' => app(Domains::class)->usableId($user->default_domain_id),
             'two_factor_enabled' => $user->hasTwoFactorEnabled(),
             'two_factor_pending' => $pending,
             'passkeys' => $user->passkeys()->orderBy('created_at')->get()->map(fn ($p) => [
@@ -76,6 +78,19 @@ class AccountController extends Controller
             'lang' => 'required|in:'.implode(',', array_keys(config('vulpload.languages'))),
         ]);
         $user->update($data);
+
+        return Response::done($this->accountJson($request));
+    }
+
+    /** The domain this account's uploads use when a request names none (null clears it). */
+    public function defaultDomain(Request $request, Domains $domains)
+    {
+        $data = $request->validate(['domain_id' => 'nullable|string']);
+        $domainId = $data['domain_id'] ?? null;
+        if ($domainId !== null && $domains->usableId($domainId) === null) {
+            return Response::fail(__('uploads.domain-not-found'));
+        }
+        $this->user()->update(['default_domain_id' => $domainId]);
 
         return Response::done($this->accountJson($request));
     }

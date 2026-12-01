@@ -20,6 +20,8 @@ class DomainsMigrationTest extends TestCase
 
     private const ALIASES = '2026_12_04_000003_domains_serve_on_their_own_host';
 
+    private const DEFAULT_DOMAIN = '2026_12_05_000001_add_default_domain_to_users_table';
+
     private function migration(string $name = '2026_12_02_000001_create_domains_table'): object
     {
         return require database_path("migrations/$name.php");
@@ -28,6 +30,9 @@ class DomainsMigrationTest extends TestCase
     /** Back to before the domains migration: the health columns of the later migration go first, as a rollback does. */
     private function down(): void
     {
+        if (Schema::hasColumn('users', 'default_domain_id')) {
+            $this->migration(self::DEFAULT_DOMAIN)->down();
+        }
         if (Schema::hasColumn('domains', 'aliases')) {
             $this->migration(self::ALIASES)->down();
         }
@@ -56,6 +61,9 @@ class DomainsMigrationTest extends TestCase
     {
         if (! Schema::hasColumn('domains', 'aliases')) {
             $this->migration(self::ALIASES)->up();
+        }
+        if (! Schema::hasColumn('users', 'default_domain_id')) {
+            $this->migration(self::DEFAULT_DOMAIN)->up();
         }
         parent::tearDown();
     }

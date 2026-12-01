@@ -33,8 +33,9 @@ Only the `APP_URL` host and verified custom domains (and their aliases, below) a
 ### Custom domains
 
 Admins add custom domains on the **Domains** page; there is no configuration for them. **An upload needs a verified
-domain** (there is no default one), taken from, in this order: the folder it goes into (its *Domain* setting), the
-`domain` parameter of `POST /api/upload`, or the domain the request was sent to. Without any of them the upload is
+domain** (there is no instance-wide default one), taken from, in this order: the folder it goes into (its *Domain* setting), the
+`domain` parameter of `POST /api/upload`, the domain the request was sent to, or the account's **default domain**
+(chosen on the Account page; it is what an upload to the `APP_URL` host without a `domain` uses). Without any of them the upload is
 refused with HTTP 422 (the dashboard shows the same message), so no file ever gets a URL on a host that serves no files.
 The root of the dashboard has no domain, so files are uploaded into folders that have one.
 

@@ -72,6 +72,51 @@ class DomainsTest extends TestCase
         $this->assertSame($before, Upload::count());
     }
 
+    public function test_the_accounts_default_domain_serves_uploads_that_name_no_domain(): void
+    {
+        $user = $this->user();
+        $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
+        $default = $this->customDomain();
+        $other = $this->customDomain('other.example');
+        $pending = $this->customDomain('pending.example', false);
+
+        // Only a verified domain can be the default
+        $this->actingAs($user)->putJson('/account/default-domain', ['domain_id' => $pending->id])->assertStatus(422);
+        $this->actingAs($user)->putJson('/account/default-domain', ['domain_id' => $default->id])->assertOk()->assertJsonPath('default_domain_id', $default->id);
+
+        // The app's own base URL, with or without a domain it cannot use, falls back to the default
+        $viaBody = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://example.org/', $viaBody['full']);
+        $unknown = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'domain' => 'evil.example', 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://example.org/', $unknown['full']);
+        $viaPath = $this->postJson("https://example.test/api/upload/$key", ['file' => $this->image()])->assertOk()->json();
+        $this->assertSame($default->id, Upload::findOrFail($viaPath['id'])->domain_id);
+
+        // Naming a domain, or sending the request to one, still wins
+        $named = $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'domain' => 'other.example', 'file' => $this->image()])->assertOk()->json();
+        $this->assertSame($other->id, Upload::findOrFail($named['id'])->domain_id);
+        $sentTo = $this->postJson('https://other.example/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
+        $this->assertSame($other->id, Upload::findOrFail($sentTo['id'])->domain_id);
+
+        // Clearing it brings the refusal back; so does a default that is no longer verified
+        $this->actingAs($user)->putJson('https://example.test/account/default-domain', ['domain_id' => null])->assertOk();
+        $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertStatus(422);
+        $user->update(['default_domain_id' => $default->id]);
+        $default->update(['verified_at' => null]);
+        $this->postJson('https://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertStatus(422);
+    }
+
+    public function test_removing_the_default_domain_clears_the_preference(): void
+    {
+        $user = $this->user();
+        $domain = $this->customDomain();
+        $user->update(['default_domain_id' => $domain->id]);
+
+        $domain->delete();
+
+        $this->assertNull($user->fresh()->default_domain_id);
+    }
+
     public function test_without_a_domain_parameter_the_file_belongs_to_the_domain_the_request_came_in_on(): void
     {
         $key = $this->user()->rootImageUploadKey()->firstOrFail()->upload_key;

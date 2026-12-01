@@ -25,7 +25,7 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     use HasUuidKey, Notifiable, PasskeyAuthenticatable;
 
-    protected $fillable = ['name', 'email', 'password', 'lang', 'is_admin'];
+    protected $fillable = ['name', 'email', 'password', 'lang', 'is_admin', 'default_domain_id'];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret'];
 

@@ -56,6 +56,7 @@ export interface AccountData {
   email: string;
   lang: string;
   is_admin: boolean;
+  default_domain_id: string | null;
   two_factor_enabled: boolean;
   two_factor_pending: { secret: string; qr_code_svg: string } | null;
   passkeys: PasskeyItem[];

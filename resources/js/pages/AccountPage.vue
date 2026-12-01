@@ -15,11 +15,14 @@ const notice = ref<{ variant: 'success' | 'danger'; text: string } | null>(null)
 const profile = reactive({ name: '', email: '', lang: 'en' });
 const password = reactive({ current_password: '', password: '', password_confirmation: '' });
 const twoFactor = reactive({ code: '', current_password: '' });
+const defaultDomain = ref('');
+const domainOptions = [{ value: '', text: t('default-domain-none') }, ...props.boot.domains.map((d) => ({ value: d.id, text: d.host }))];
 const languageOptions = Object.entries(props.boot.languages).map(([value, text]) => ({ value, text }));
 
 function applyAccount(data: AccountData) {
   account.value = data;
   Object.assign(profile, { name: data.name, email: data.email, lang: data.lang });
+  defaultDomain.value = data.default_domain_id ?? '';
 }
 
 async function guard<T>(action: () => Promise<T>, success?: string): Promise<T | undefined> {
@@ -41,6 +44,11 @@ async function saveProfile() {
     applyAccount(data);
     if (langChanged) window.location.reload(); // the interface strings come with the page
   }
+}
+
+async function saveDefaultDomain() {
+  const data = await guard(() => put<AccountData>('/account/default-domain', { domain_id: defaultDomain.value || null }), t('saved'));
+  if (data) applyAccount(data);
 }
 
 async function savePassword() {
@@ -153,6 +161,13 @@ onMounted(async () => {
       <BFormGroup :label="t('name')" label-for="p-name" class="mb-2"><BFormInput id="p-name" v-model="profile.name" required /></BFormGroup>
       <BFormGroup :label="t('email')" label-for="p-email" class="mb-2"><BFormInput id="p-email" v-model="profile.email" type="email" required /></BFormGroup>
       <BFormGroup :label="t('language')" label-for="p-lang" class="mb-3"><BFormSelect id="p-lang" v-model="profile.lang" :options="languageOptions" /></BFormGroup>
+      <BButton type="submit" variant="primary">{{ t('save') }}</BButton>
+    </BForm>
+
+    <BForm class="mb-5" @submit.prevent="saveDefaultDomain">
+      <h3 class="h5">{{ t('default-domain-heading') }}</h3>
+      <p class="text-body-secondary small">{{ t('default-domain-help') }}</p>
+      <BFormGroup :label="t('default-domain')" label-for="p-domain" class="mb-3"><BFormSelect id="p-domain" v-model="defaultDomain" :options="domainOptions" /></BFormGroup>
       <BButton type="submit" variant="primary">{{ t('save') }}</BButton>
     </BForm>
 
