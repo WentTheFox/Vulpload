@@ -157,7 +157,7 @@ class ImportLegacy extends Command
             return $existing;
         }
         $id = (string) Str::uuid();
-        DB::table('domains')->insert(['id' => $id, 'host' => $host, 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('domains')->insert(['id' => $id, 'host' => $host, 'verification_token' => Str::random(40), 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         Cache::forget(Domain::CACHE_KEY);
 
         return $id;

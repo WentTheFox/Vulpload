@@ -18,7 +18,7 @@ class Domains
         return strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
     }
 
-    /** What a custom domain's names have to point at. */
+    /** What a custom domain's names have to point at (DNS), and so what answers its verification request. */
     public function cnameTarget(): string
     {
         return $this->appHost();
@@ -67,6 +67,18 @@ class Domains
         $bare = str_starts_with($host, 'i.') ? substr($host, 2) : $host;
 
         return $host === $this->appHost() || $bare === $this->appHost() || in_array($bare, $this->verified(), true);
+    }
+
+    /**
+     * Whether an admin has added this name (the default domain, or a custom domain verified or not, with or without `i.`).
+     * Only for the TLS proxy's `ask`: a new domain needs its certificate before it can pass the HTTP check that verifies it.
+     */
+    public function isKnownHost(string $host): bool
+    {
+        $host = strtolower($host);
+        $bare = str_starts_with($host, 'i.') ? substr($host, 2) : $host;
+
+        return $bare === $this->appHost() || in_array($bare, array_column($this->all(), 'host'), true);
     }
 
     /** Hosts the application answers on (for TrustHosts). */

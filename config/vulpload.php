@@ -2,6 +2,8 @@
 
 return [
     // Domains are managed in the app (admins add and verify them); the APP_URL host is the default one.
+    // PRIMARY_DOMAIN / SECONDARY_DOMAIN of earlier deployments are read once, by the domains migration, which turns them into domains.
+    'legacy_domains' => ['primary' => env('PRIMARY_DOMAIN'), 'secondary' => env('SECONDARY_DOMAIN')],
     'image_scheme' => env('IMAGE_SCHEME', 'https'),
 
     'registration_enabled' => (bool) env('REGISTRATION_ENABLED', false),

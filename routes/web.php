@@ -9,6 +9,7 @@ use App\Http\Controllers\DomainsController;
 use App\Http\Controllers\PublicSharedFolderController;
 use App\Http\Controllers\UploadFoldersController;
 use App\Http\Controllers\UploadsController;
+use App\Services\DomainVerifier;
 use Illuminate\Support\Facades\Route;
 
 // ---- Public: answered on every domain (primary, secondary and the APP_URL host)
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', [AppController::class, 'health']);
 // For the TLS proxy: may a certificate be issued for this name? (see DomainsController::allowed)
 Route::get('/internal/domain-check', [DomainsController::class, 'allowed'])->middleware('throttle:60,1');
+// What the domain check requests on a custom domain's names (see DomainVerifier), also before the domain is verified
+Route::get(DomainVerifier::PATH, [DomainsController::class, 'verification'])->middleware('throttle:60,1');
 
 // Folders shared through a secret link: whoever holds it can see and download the files. The page and the zip are
 // throttled tightly; the files themselves (thumbnails, the viewer's pictures and the many range requests of a video)

@@ -35,16 +35,31 @@ Admins add custom domains on the **Domains** page; there is no configuration for
 (or the default) for its share link and files, and the legacy `domain` parameter of `POST /api/upload` takes the host
 of a verified one.
 
-A domain is **verified** when both `<domain>` and `i.<domain>` lead to this instance: a CNAME chain ending at the
-`APP_URL` host, or, where a CNAME is impossible (an apex domain), A/AAAA records matching that host's addresses. Use
-the *Check DNS* button after changing the records; a failing recheck takes a domain out of service (files and share
-links fall back to the default domain). A domain used by folders or files cannot be removed.
+A domain is **verified** when both `<domain>` and `i.<domain>` answer a request for
+`/.well-known/vulpload-verification.txt` with the domain's own token. That is an HTTP round trip through the real path
+(public DNS, any proxy in front such as Cloudflare, the web server), so it works wherever the domain really reaches this
+instance, whether by CNAME, A/AAAA records or a proxy. The request is made over plain http first (a certificate for a new
+domain can only be issued once the domain is known) and may be redirected to https on the same host, never to another
+one; names that resolve to private or reserved addresses are not contacted. Use the *Check* button after changing the
+records. A failing recheck shows what is wrong but does **not** withdraw an earlier verification (every URL built from the
+domain would flip on a transient failure); remove the domain to end it. A domain used by folders or files cannot be removed.
+
+The web server has to pass that path to PHP on the `i.` names too (`docker/nginx.conf` does); a proxy or Ingress that
+routes by path must send `/.well-known/vulpload-verification.txt` of each custom domain to this instance.
+
+### Upgrading from `PRIMARY_DOMAIN` / `SECONDARY_DOMAIN`
+
+Earlier versions took the domains from those variables and flagged uploads and folders as primary or secondary. The
+domains migration reads the two variables **once** (keep them set when you deploy it) and carries the flags over: rows
+that were secondary move to the secondary domain, the others to the primary one, both created as verified domains. A
+domain equal to the `APP_URL` host stays the default domain (no row). The variables can be removed afterwards. Rolling
+the migration back restores the flag for rows on the secondary domain.
 
 ### TLS
 
 `docker/Caddyfile` is a Caddy configuration that obtains certificates on demand, but only for names the app says it
-serves (`GET /internal/domain-check?domain=<name>` answers 200 for the default domain and verified custom domains, each
-with its `i.` host). `docker/compose.example.yml` is a complete single-host setup around it. Without Caddy, any proxy
+serves (`GET /internal/domain-check?domain=<name>` answers 200 for the default domain and every custom domain an admin
+added, verified or not, each with its `i.` host: the HTTP check of a new domain may need the https certificate first). `docker/compose.example.yml` is a complete single-host setup around it. Without Caddy, any proxy
 that forwards the original `Host` header to the `web` container works; it then has to get certificates by itself.
 
 ## Configuration

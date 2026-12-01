@@ -6,13 +6,15 @@ use App\Models\Concerns\HasUuidKey;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * A custom domain an admin added. It serves share pages and the upload API on `host` and files on `i.<host>`, once
- * both names point at this instance (see App\Services\DomainVerifier).
+ * both names answer with this domain's verification token (see App\Services\DomainVerifier).
  *
  * @property string $id
  * @property string $host
+ * @property string $verification_token
  * @property CarbonInterface|null $verified_at
  * @property CarbonInterface|null $last_checked_at
  * @property array|null $last_check
@@ -23,7 +25,7 @@ class Domain extends Model
 
     public const CACHE_KEY = 'vulpload.domains';
 
-    protected $fillable = ['host', 'verified_at', 'last_checked_at', 'last_check'];
+    protected $fillable = ['host', 'verification_token', 'verified_at', 'last_checked_at', 'last_check'];
 
     protected function casts(): array
     {
@@ -32,6 +34,7 @@ class Domain extends Model
 
     protected static function booted(): void
     {
+        static::creating(fn (self $domain) => $domain->verification_token ??= Str::random(40));
         $forget = fn () => Cache::forget(self::CACHE_KEY);
         static::saved($forget);
         static::deleted($forget);

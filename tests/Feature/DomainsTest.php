@@ -135,15 +135,16 @@ class DomainsTest extends TestCase
         }
     }
 
-    public function test_the_tls_proxy_may_only_get_certificates_for_served_names(): void
+    public function test_the_tls_proxy_may_only_get_certificates_for_names_an_admin_added(): void
     {
         $this->customDomain();
         $this->customDomain('pending.example', false);
 
-        foreach (['example.test', 'i.example.test', 'example.org', 'i.example.org', 'EXAMPLE.ORG'] as $host) {
+        // An unverified domain counts too: its HTTP check may need the https certificate first (the proxy redirects http to it)
+        foreach (['example.test', 'i.example.test', 'example.org', 'i.example.org', 'EXAMPLE.ORG', 'pending.example', 'i.pending.example'] as $host) {
             $this->get("/internal/domain-check?domain=$host")->assertOk();
         }
-        foreach (['pending.example', 'i.pending.example', 'evil.example', 'example.org.evil.example', 'i.i.example.org', ''] as $host) {
+        foreach (['evil.example', 'example.org.evil.example', 'i.i.example.org', ''] as $host) {
             $this->get("/internal/domain-check?domain=$host")->assertNotFound();
         }
     }

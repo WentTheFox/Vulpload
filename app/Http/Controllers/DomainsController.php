@@ -9,7 +9,7 @@ use App\Support\Response;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Custom domains: admins add them and check that their DNS points at this instance. */
+/** Custom domains: admins add them and check that their names reach this instance (an HTTP round trip, see DomainVerifier). */
 class DomainsController extends Controller
 {
     public function __construct(private readonly Domains $domains) {}
@@ -76,14 +76,28 @@ class DomainsController extends Controller
     }
 
     /**
+     * What the verifier asks for, on `<host>` and `i.<host>`: the domain's token, for names an admin has added (verified or not,
+     * which is how they become verified), 404 for everything else. Answered for any Host (see TrustHosts), but only ever this.
+     */
+    public function verification(Request $request)
+    {
+        $host = strtolower($request->getHost());
+        $domain = Domain::where('host', str_starts_with($host, 'i.') ? substr($host, 2) : $host)->first();
+        abort_if($domain === null, 404);
+
+        return response($domain->verification_token, 200)->header('Content-Type', 'text/plain')->header('Cache-Control', 'no-store');
+    }
+
+    /**
      * Asked by the TLS proxy (Caddy's on-demand TLS `ask`) before it obtains a certificate for a name: 200 only for the
-     * names this instance serves, so certificates can't be requested for arbitrary domains pointed at it.
+     * names an admin has added, so certificates can't be requested for arbitrary domains pointed at it. Unverified ones
+     * count: the HTTP check that verifies a domain may need the https certificate first (the proxy redirects http to it).
      */
     public function allowed(Request $request)
     {
         $host = strtolower((string) $request->query('domain'));
 
-        $served = $host !== '' && $this->domains->isServedHost($host);
+        $served = $host !== '' && $this->domains->isKnownHost($host);
 
         return response($served ? 'ok' : 'unknown', $served ? 200 : 404)->header('Content-Type', 'text/plain');
     }
