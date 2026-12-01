@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUuidKey;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 
 /**
  * @property string $id
@@ -15,11 +18,11 @@ use Illuminate\Notifications\Notifiable;
  * @property bool $is_admin
  * @property string $lang
  * @property string|null $two_factor_secret
- * @property \Carbon\CarbonInterface|null $two_factor_confirmed_at
+ * @property CarbonInterface|null $two_factor_confirmed_at
  */
-class User extends Authenticatable
+class User extends Authenticatable implements PasskeyUser
 {
-    use HasUuidKey, Notifiable;
+    use HasUuidKey, Notifiable, PasskeyAuthenticatable;
 
     protected $fillable = ['name', 'email', 'password', 'lang', 'is_admin'];
 

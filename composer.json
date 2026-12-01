@@ -10,13 +10,6 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "bacon/bacon-qr-code": "^3.1",
-        "dedoc/scramble": "^0.13.55",
-        "intervention/image-laravel": "^4.1",
-        "laravel/framework": "^13.17",
-        "laravel/tinker": "^3.0",
-        "pragmarx/google2fa-laravel": "^3.0",
-        "predis/predis": "^3.8",
         "ext-gd": "*",
         "ext-intl": "*",
         "ext-mbstring": "*",
@@ -24,7 +17,15 @@
         "ext-pdo": "*",
         "ext-pdo_pgsql": "*",
         "ext-redis": "*",
-        "ext-zip": "*"
+        "ext-zip": "*",
+        "bacon/bacon-qr-code": "^3.1",
+        "dedoc/scramble": "^0.13.55",
+        "intervention/image-laravel": "^4.1",
+        "laravel/framework": "^13.17",
+        "laravel/passkeys": "^0.3.0",
+        "laravel/tinker": "^3.0",
+        "pragmarx/google2fa-laravel": "^3.0",
+        "predis/predis": "^3.8"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

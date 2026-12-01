@@ -25,6 +25,10 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:login')->name('password.update');
 });
+// Sensitive actions (adding or removing a passkey) ask for the password again; the name is what the
+// password.confirm middleware expects, which answers API requests with 423 until this has been called
+Route::post('/confirm-password', [AccountController::class, 'confirmPassword'])
+    ->middleware(['auth', 'throttle:login'])->name('password.confirm');
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
 // Folders shared through a secret link: whoever holds it can see and download the files. The page and the zip are

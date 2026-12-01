@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@laravel/passkeys": "^0.4.1",
     "@lucide/vue": "^1.84.0",
     "bootstrap": "^5.3.9",
     "bootstrap-vue-next": "^1.3.0",

@@ -4,6 +4,7 @@ A small self-hosted file upload service: upload images and videos by secret key 
 folders, and share a folder through a secret link with a gallery page, zip download and range-capable video playback.
 
 - **Backend:** Laravel 13 on PHP 8.4+, PostgreSQL, Valkey/Redis (sessions and cache), Intervention Image, ffmpeg (video thumbnails)
+- **Auth:** password (+ optional TOTP two-factor) or passkeys (WebAuthn, via `laravel/passkeys`); a passkey sign-in replaces the two-factor code
 - **Frontend:** Vue 3 + [bootstrap-vue-next](https://bootstrap-vue-next.github.io/bootstrap-vue-next/) + TypeScript, built with Vite. Primary color `#6181b8`.
 - **API docs:** `/docs/api` (OpenAPI, also committed as `api.json`)
 
@@ -32,12 +33,13 @@ Only these domains (and the `APP_URL` host) are accepted in the `Host` header. R
 
 | Variable | Default | |
 |---|---|---|
-| `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it |
+| `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it. `APP_URL` must be the host the dashboard is served on: passkeys are bound to it |
 | `PRIMARY_DOMAIN` | | e.g. `example.com` |
 | `SECONDARY_DOMAIN` | | optional second domain |
 | `SESSION_DOMAIN` | `null` | set to the primary domain to share the session with subdomains |
 | `IMAGE_SCHEME` | `https` | scheme of the `i.*` URLs |
 | `REGISTRATION_ENABLED` | `false` | otherwise only the very first account can register (it becomes admin) |
+| `PASSKEYS_USER_HANDLE_SECRET` | `APP_KEY` | set it explicitly if you ever rotate `APP_KEY`, so existing passkeys keep working |
 | `UPLOAD_QUOTA_BYTES` | 500 MB | per account |
 | `UPLOAD_MAX_FILE_KB` | PHP's limit | per file, can only lower PHP's `upload_max_filesize`/`post_max_size` |
 | `FFMPEG_BINARY` | `ffmpeg` | for video thumbnails |

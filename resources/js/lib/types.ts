@@ -58,4 +58,13 @@ export interface AccountData {
   is_admin: boolean;
   two_factor_enabled: boolean;
   two_factor_pending: { secret: string; qr_code_svg: string } | null;
+  passkeys: PasskeyItem[];
+}
+
+export interface PasskeyItem {
+  id: number;
+  name: string;
+  authenticator: string | null;
+  created_at: string | null;
+  last_used_at: string | null;
 }

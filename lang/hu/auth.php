@@ -23,4 +23,7 @@ return [
     '2fa-field-code' => 'Hitelesítő kód',
     '2fa-btn-verify' => 'Ellenőrzés',
     '2fa-invalid-code' => 'A megadott kód érvénytelen.',
+    'sign-in-passkey' => 'Bejelentkezés hozzáférési kulccsal',
+    'passkey-failed' => 'Nem sikerült bejelentkezni ezzel a hozzáférési kulccsal.',
+    'passkey-cancelled' => 'A bejelentkezés megszakadt.',
 ];

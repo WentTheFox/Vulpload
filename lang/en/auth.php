@@ -23,4 +23,7 @@ return [
     '2fa-field-code' => 'Authentication code',
     '2fa-btn-verify' => 'Verify',
     '2fa-invalid-code' => 'The provided code is invalid.',
+    'sign-in-passkey' => 'Sign in with a passkey',
+    'passkey-failed' => 'Could not sign in with that passkey.',
+    'passkey-cancelled' => 'Passkey sign-in was cancelled.',
 ];

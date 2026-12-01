@@ -40,7 +40,26 @@ class AccountController extends Controller
             'is_admin' => $user->is_admin,
             'two_factor_enabled' => $user->hasTwoFactorEnabled(),
             'two_factor_pending' => $pending,
+            'passkeys' => $user->passkeys()->orderBy('created_at')->get()->map(fn ($p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'authenticator' => $p->authenticator,
+                'created_at' => $p->created_at?->toIso8601String(),
+                'last_used_at' => $p->last_used_at?->toIso8601String(),
+            ])->values(),
         ];
+    }
+
+    /** Marks the session as recently re-authenticated, for the actions behind the password.confirm middleware. */
+    public function confirmPassword(Request $request)
+    {
+        $request->validate(['password' => 'required|string']);
+        if (! Hash::check($request->input('password'), $this->user()->password)) {
+            return Response::fail(__('auth.failed'));
+        }
+        $request->session()->put('auth.password_confirmed_at', time());
+
+        return Response::done();
     }
 
     public function show(Request $request)
