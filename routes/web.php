@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Route;
 // ---- Public: answered on every domain (primary, secondary and the APP_URL host)
 
 Route::get('/health', [AppController::class, 'health']);
+// For the TLS proxy: may a certificate be issued for this name? (see DomainsController::allowed)
+Route::get('/internal/domain-check', [DomainsController::class, 'allowed'])->middleware('throttle:60,1');
 
 // Folders shared through a secret link: whoever holds it can see and download the files. The page and the zip are
 // throttled tightly; the files themselves (thumbnails, the viewer's pictures and the many range requests of a video)

@@ -74,4 +74,17 @@ class DomainsController extends Controller
 
         return Response::done();
     }
+
+    /**
+     * Asked by the TLS proxy (Caddy's on-demand TLS `ask`) before it obtains a certificate for a name: 200 only for the
+     * names this instance serves, so certificates can't be requested for arbitrary domains pointed at it.
+     */
+    public function allowed(Request $request)
+    {
+        $host = strtolower((string) $request->query('domain'));
+
+        $served = $host !== '' && $this->domains->isServedHost($host);
+
+        return response($served ? 'ok' : 'unknown', $served ? 200 : 404)->header('Content-Type', 'text/plain');
+    }
 }

@@ -12,34 +12,47 @@ folders, and share a folder through a secret link with a gallery page, zip downl
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/api/upload` | `upload_key` (root key) + `file`, optional `domain` (secondary domain) |
+| `POST` | `/api/upload` | `upload_key` (root key) + `file`, optional `domain` (host of a verified custom domain) |
 | `POST` | `/api/upload/{key}` | `file`; the key is the account's root key or a folder's key (the file lands in that folder) |
 | `DELETE` | `/api/upload/{deleteKey}` | The `delete_url` from the upload response; no other auth |
 
 Throttled to 400 requests/minute. These paths and the file URLs (`https://i.<domain>/{name}.{ext}`, `.jpg`, `p.png`) are stable.
 
-## Domain topology
+## Domains
 
 | Host | Serves |
 |---|---|
-| the `APP_URL` host | sign-in, dashboard, account and passkeys, **and** everything below |
-| `PRIMARY_DOMAIN` (defaults to the `APP_URL` host) | `/s/*` share pages, `/api/upload*` |
-| `SECONDARY_DOMAIN` (optional) | `/s/*` share pages, `/api/upload*` (folders can be switched to it) |
-| `i.<PRIMARY_DOMAIN>`, `i.<SECONDARY_DOMAIN>` | the uploaded files, static, straight from the uploads volume (`docker/nginx.conf`) |
+| the `APP_URL` host (the default domain) | sign-in, dashboard, account and passkeys, **and** everything below |
+| a custom domain `<domain>` | `/s/*` share pages and `/api/upload*` |
+| `i.<domain>`, for the default and every custom domain | the uploaded files, static, straight from the uploads volume (`docker/nginx.conf`) |
 
-Sign-in is offered on the `APP_URL` host only. On the public domains (a separate primary domain, the secondary
-domain and the `i.*` hosts) everything except share links, the upload API, `/health` and the files answers 404.
-Only these hosts are accepted in the `Host` header. Route all of them to the `web` container; wildcard certificates
-for `i.*` are the usual way.
+Sign-in is offered on the `APP_URL` host only; everywhere else anything except share links, the upload API, `/health`
+and the files answers 404. Only the `APP_URL` host and verified custom domains are accepted in the `Host` header.
+
+### Custom domains
+
+Admins add custom domains on the **Domains** page; there is no configuration for them. A folder then picks a domain
+(or the default) for its share link and files, and the legacy `domain` parameter of `POST /api/upload` takes the host
+of a verified one.
+
+A domain is **verified** when both `<domain>` and `i.<domain>` lead to this instance: a CNAME chain ending at the
+`APP_URL` host, or, where a CNAME is impossible (an apex domain), A/AAAA records matching that host's addresses. Use
+the *Check DNS* button after changing the records; a failing recheck takes a domain out of service (files and share
+links fall back to the default domain). A domain used by folders or files cannot be removed.
+
+### TLS
+
+`docker/Caddyfile` is a Caddy configuration that obtains certificates on demand, but only for names the app says it
+serves (`GET /internal/domain-check?domain=<name>` answers 200 for the default domain and verified custom domains, each
+with its `i.` host). `docker/compose.example.yml` is a complete single-host setup around it. Without Caddy, any proxy
+that forwards the original `Host` header to the `web` container works; it then has to get certificates by itself.
 
 ## Configuration
 
 | Variable | Default | |
 |---|---|---|
-| `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it. Its host is the only one that offers sign-in, and passkeys are bound to it |
-| `PRIMARY_DOMAIN` | `APP_URL` host | public domain for share links and files, e.g. `example.com` |
-| `SECONDARY_DOMAIN` | | optional second domain |
-| `SESSION_DOMAIN` | `null` | set to the primary domain to share the session with subdomains |
+| `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it. Its host is the default domain and the only one that offers sign-in; passkeys are bound to it. Custom domains are managed in the app, not here |
+| `SESSION_DOMAIN` | `null` | normally leave it; the session only matters on the `APP_URL` host |
 | `IMAGE_SCHEME` | `https` | scheme of the `i.*` URLs |
 | `REGISTRATION_ENABLED` | `false` | otherwise only the very first account can register (it becomes admin) |
 | `PASSKEYS_USER_HANDLE_SECRET` | `APP_KEY` | set it explicitly if you ever rotate `APP_KEY`, so existing passkeys keep working |
@@ -76,10 +89,10 @@ php artisan vulpload:import          # import from an earlier deployment, see be
 keeps every id, key and file name, so image URLs, share links and the API keep working. Share tokens and 2FA secrets
 are decrypted with the old `APP_KEY` and encrypted again with this one.
 
-1. Configure the source: `IMPORT_DB_HOST`, `IMPORT_DB_PORT`, `IMPORT_DB_DATABASE`, `IMPORT_DB_USERNAME`, `IMPORT_DB_PASSWORD`, and `IMPORT_OLD_APP_KEY` (or `--old-app-key=base64:...`).
+1. If the source used a secondary domain, `--secondary-domain=<host>` makes it a verified custom domain here, and its folders and files are assigned to it. Configure the source: `IMPORT_DB_HOST`, `IMPORT_DB_PORT`, `IMPORT_DB_DATABASE`, `IMPORT_DB_USERNAME`, `IMPORT_DB_PASSWORD`, and `IMPORT_OLD_APP_KEY` (or `--old-app-key=base64:...`).
 2. `php artisan vulpload:import --dry-run`, then without `--dry-run`. It is idempotent, so run it again for a delta after freezing uploads in the old system.
 3. Copy the old uploads directory into the uploads volume, then `php artisan upload:recalculate` and compare counts and sizes.
-4. Switch ingress for `i.*`, `/s/*` and `/api/upload*` on both domains.
+4. Switch ingress for `i.*`, `/s/*` and `/api/upload*` on the default and every custom domain.
 
 ## Development
 

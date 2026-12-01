@@ -8,6 +8,16 @@ use Illuminate\Http\Middleware\TrustHosts as Middleware;
 /** Only the APP_URL host and the verified custom domains (each with its `i.` files host) are answered to. */
 class TrustHosts extends Middleware
 {
+    /** The TLS proxy's certificate question comes from inside the network, under the proxy's own service name. */
+    public function handle($request, $next)
+    {
+        if ($request->is('internal/domain-check')) {
+            return $next($request);
+        }
+
+        return parent::handle($request, $next);
+    }
+
     public function hosts(): array
     {
         try {

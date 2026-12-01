@@ -135,6 +135,19 @@ class DomainsTest extends TestCase
         }
     }
 
+    public function test_the_tls_proxy_may_only_get_certificates_for_served_names(): void
+    {
+        $this->customDomain();
+        $this->customDomain('pending.example', false);
+
+        foreach (['example.test', 'i.example.test', 'example.org', 'i.example.org', 'EXAMPLE.ORG'] as $host) {
+            $this->get("/internal/domain-check?domain=$host")->assertOk();
+        }
+        foreach (['pending.example', 'i.pending.example', 'evil.example', 'example.org.evil.example', 'i.i.example.org', ''] as $host) {
+            $this->get("/internal/domain-check?domain=$host")->assertNotFound();
+        }
+    }
+
     public function test_only_verified_domains_are_trusted_hosts(): void
     {
         $this->customDomain();

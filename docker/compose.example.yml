@@ -1,0 +1,55 @@
+# A complete single-host setup: Caddy (TLS), the two Vulpload containers, PostgreSQL and Valkey.
+#   cp .env.example .env   # set APP_KEY, APP_URL, DB_PASSWORD ...
+#   docker compose -f docker/compose.example.yml up -d
+#
+# Custom domains: add them in the app (Domains page, admins only) and point `<domain>` and `i.<domain>` at this host
+# with a CNAME to the host of APP_URL. Caddy issues the certificates once the domain is verified.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      VULPLOAD_UPSTREAM: fpm:8080
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
+
+  fpm:
+    image: ghcr.io/wentthefox/vulpload-fpm:latest
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: valkey
+    volumes:
+      - uploads:/var/www/html/storage/app/uploads
+    depends_on: [postgres, valkey]
+
+  # nginx shares the network namespace of fpm: it reaches PHP-FPM on 127.0.0.1:9000 and is reached as fpm:8080
+  web:
+    image: ghcr.io/wentthefox/vulpload-web:latest
+    restart: unless-stopped
+    network_mode: service:fpm
+    volumes:
+      - uploads:/var/www/html/storage/app/uploads:ro
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vulpload
+      POSTGRES_USER: vulpload
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+  valkey:
+    image: valkey/valkey:8
+    restart: unless-stopped
+
+volumes:
+  uploads:
+  postgres:
+  caddy_data:
