@@ -34,7 +34,7 @@
                                     },
                                     "domain": {
                                         "type": "string",
-                                        "description": "Optional custom domain (a verified one of this instance) to serve the file from. Without it, the file is served from the domain the request was sent to."
+                                        "description": "Optional custom domain (a verified one of this instance) to serve the file from. Without it, the file is served from the domain the request was sent to; a request to the app's own base URL uses the account's default domain, if one is set."
                                     }
                                 },
                                 "required": [
@@ -47,7 +47,7 @@
                 },
                 "responses": {
                     "422": {
-                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).",
+                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (no default domain is set on the account: set one in your account settings, send the request to one of the domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -206,7 +206,7 @@
                 },
                 "responses": {
                     "422": {
-                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (there is no default domain: send the request to one of your domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).",
+                        "description": "Uploading the file would exceed the account's storage quota, or no verified domain can serve it (no default domain is set on the account: set one in your account settings, send the request to one of the domains, or name it with `domain`), or the domain is flagged misconfigured because it stopped reaching this instance (uploads resume once it works again).",
                         "content": {
                             "application/json": {
                                 "schema": {
