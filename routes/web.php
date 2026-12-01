@@ -1,0 +1,70 @@
+<?php
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AppController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\PublicSharedFolderController;
+use App\Http\Controllers\UploadFoldersController;
+use App\Http\Controllers\UploadsController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', [AppController::class, 'health']);
+Route::redirect('/', '/uploads');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
+    Route::get('/login/2fa', [LoginController::class, 'showChallenge'])->name('2fa.challenge');
+    Route::post('/login/2fa', [LoginController::class, 'verifyChallenge'])->middleware('throttle:login')->name('2fa.verify');
+    Route::get('/register', [RegisterController::class, 'show'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:login');
+    Route::get('/forgot-password', [PasswordResetController::class, 'showRequest'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:login')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:login')->name('password.update');
+});
+Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
+
+// Folders shared through a secret link: whoever holds it can see and download the files. The page and the zip are
+// throttled tightly; the files themselves (thumbnails, the viewer's pictures and the many range requests of a video)
+// get a far higher allowance, since one gallery page alone loads dozens of them. Served on both domains.
+Route::group(['where' => ['token' => '[^/]+', 'uploadId' => '[^/]+']], function () {
+    Route::get('/s/{token}', [PublicSharedFolderController::class, 'show'])->middleware('throttle:shared-page')->name('shared.show');
+    Route::get('/s/{token}/zip', [PublicSharedFolderController::class, 'zip'])->middleware('throttle:shared-zip')->name('shared.zip');
+    Route::middleware('throttle:shared-files')->group(function () {
+        Route::get('/s/{token}/{uploadId}/view', [PublicSharedFolderController::class, 'view'])->name('shared.view');
+        Route::get('/s/{token}/{uploadId}/thumb', [PublicSharedFolderController::class, 'thumbnail'])->name('shared.thumbnail');
+        Route::get('/s/{token}/{uploadId}', [PublicSharedFolderController::class, 'download'])->name('shared.download');
+    });
+});
+
+Route::middleware('auth')->group(function () {
+    // The Vue app; client-side routes all get the same shell
+    Route::get('/uploads', [AppController::class, 'shell'])->name('app');
+    Route::get('/account', [AppController::class, 'shell']);
+
+    Route::middleware('throttle:mutations')->group(function () {
+        Route::get('/uploads/list', [UploadsController::class, 'list']);
+        Route::post('/uploads/upload', [UploadsController::class, 'upload']);
+        Route::post('/uploads/regen', [UploadsController::class, 'regen']);
+        Route::post('/uploads/wipe', [UploadsController::class, 'wipe']);
+
+        Route::get('/uploads/folders', [UploadFoldersController::class, 'tree']);
+        Route::post('/uploads/folders', [UploadFoldersController::class, 'store']);
+        Route::put('/uploads/folders/{id}', [UploadFoldersController::class, 'update']);
+        Route::delete('/uploads/folders/{id}', [UploadFoldersController::class, 'destroy']);
+        Route::post('/uploads/folders/{id}/regen', [UploadFoldersController::class, 'regenKey']);
+        Route::post('/uploads/folders/{id}/share', [UploadFoldersController::class, 'share']);
+        Route::put('/uploads/folders/{id}/share/lang', [UploadFoldersController::class, 'shareLang']);
+        Route::delete('/uploads/folders/{id}/share', [UploadFoldersController::class, 'unshare']);
+
+        Route::get('/account/data', [AccountController::class, 'show']);
+        Route::put('/account/profile', [AccountController::class, 'profile']);
+        Route::put('/account/password', [AccountController::class, 'password']);
+        Route::post('/account/2fa/setup', [AccountController::class, 'twoFactorSetup']);
+        Route::post('/account/2fa/confirm', [AccountController::class, 'twoFactorConfirm']);
+        Route::post('/account/2fa/disable', [AccountController::class, 'twoFactorDisable']);
+    });
+});

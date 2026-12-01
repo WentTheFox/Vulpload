@@ -1,0 +1,9 @@
+<?php
+
+return [
+    'key-missing' => 'This account has no upload key.',
+    'folder-not-found' => 'Could not find the specified folder.',
+    'folder-name-taken' => 'A folder with this name already exists here.',
+    'wipe-notfound' => 'Could not find the specified files.',
+    'upload-over-quota' => 'Uploading this would exceed the :max maximum uploadable amount. Delete some files and try again.',
+];

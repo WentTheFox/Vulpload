@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasUuidKey;
+use App\Services\Domains;
+use App\Services\UploadStorage;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+
+/**
+ * @property string $id
+ * @property string $uploaded_by
+ * @property string|null $folder_id
+ * @property string $orig_filename
+ * @property string $filename
+ * @property string|null $delete_key
+ * @property string $extension
+ * @property string $mimetype
+ * @property int $size Everything stored for this upload, thumbnail and JPEG copy included
+ * @property int $additional_size The thumbnail and the JPEG copy
+ * @property \Carbon\CarbonInterface|null $uploaded_at
+ * @property int|null $width
+ * @property int|null $height
+ * @property bool $secondary_domain
+ */
+class Upload extends Model
+{
+    use HasUuidKey;
+
+    public $timestamps = false;
+
+    public const VIDEO_EXTENSIONS = ['webm', 'mp4'];
+
+    protected $fillable = [
+        'uploaded_by', 'folder_id', 'orig_filename', 'filename', 'delete_key', 'extension', 'mimetype',
+        'size', 'additional_size', 'uploaded_at', 'width', 'height', 'secondary_domain',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'uploaded_at' => 'datetime',
+            'secondary_domain' => 'bool',
+            'size' => 'int',
+            'additional_size' => 'int',
+        ];
+    }
+
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    public function folder(): BelongsTo
+    {
+        return $this->belongsTo(UploadFolder::class, 'folder_id');
+    }
+
+    public function generateRandomName(): void
+    {
+        $this->filename = Str::random(10);
+    }
+
+    /**
+     * The secret in this file's deletion URL. base64url (not raw base64) since it lives in a URL path segment
+     * (DELETE /api/upload/{deleteKey}), where a "/" would break routing.
+     */
+    public function generateDeleteKey(): void
+    {
+        $this->delete_key = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    }
+
+    public function getHostAttribute(): string
+    {
+        return app(Domains::class)->imageHost($this->secondary_domain);
+    }
+
+    public function getOriginalSizeAttribute(): int
+    {
+        return $this->size - $this->additional_size;
+    }
+
+    /** @return array{full: string, jpeg: string, preview: string} */
+    public function getFilenames(): array
+    {
+        return [
+            'full' => "{$this->filename}.{$this->extension}",
+            'jpeg' => "{$this->filename}.jpg",
+            'preview' => "{$this->filename}p.png",
+        ];
+    }
+
+    public function getPreviewDimensions(): int
+    {
+        return min($this->width, $this->height, 300);
+    }
+
+    /**
+     * Whether a generated thumbnail actually exists on disk. Preview generation is skipped per folder and for videos
+     * without a readable frame, and folder settings can change after upload, so this checks the filesystem.
+     */
+    public function hasPreviewFile(): bool
+    {
+        return app(UploadStorage::class)->exists($this->getFilenames()['preview']);
+    }
+
+    public function isVideo(): bool
+    {
+        return in_array($this->extension, self::VIDEO_EXTENSIONS, true);
+    }
+
+    /** Removes the original and every generated file from disk; the row is left to the caller. */
+    public function deleteFiles(): void
+    {
+        $storage = app(UploadStorage::class);
+        foreach ($this->getFilenames() as $filename) {
+            $storage->delete($filename);
+        }
+    }
+
+    public function calculateFileSizes(): void
+    {
+        $storage = app(UploadStorage::class);
+        $names = $this->getFilenames();
+        $this->additional_size = $storage->size($names['jpeg']) + $storage->size($names['preview']);
+        $this->size = $this->additional_size + $storage->size($names['full']);
+    }
+}

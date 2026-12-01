@@ -1,0 +1,61 @@
+export interface BootData {
+  user: { name: string; email: string; lang: string; is_admin: boolean };
+  root_key: string | null;
+  max_file_bytes: number;
+  secondary_domain: string | null;
+  primary_domain: string | null;
+  languages: Record<string, string>;
+  api_docs_url: string;
+  locale: string;
+  messages: Record<string, string>;
+}
+
+export interface UploadFolder {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  disable_thumbnails: boolean;
+  disable_conversion: boolean;
+  secondary_domain: boolean;
+  upload_count: number;
+  upload_key: string | null;
+  upload_url: string | null;
+  share_url: string | null;
+  share_expires_at: string | null;
+  share_expired: boolean;
+  share_lang: string;
+}
+
+export interface UploadItem {
+  id: string;
+  name: string;
+  width: number | null;
+  height: number | null;
+  size: number;
+  readable_size: string;
+  readable_original_size: string;
+  readable_additional_size: string;
+  uploaded_at: string | null;
+  is_video: boolean;
+  url: string;
+  preview_url: string | null;
+}
+
+export interface UploadListing {
+  uploads: UploadItem[];
+  total: number;
+  page: number;
+  last_page: number;
+  orderby: string;
+  used_space: string;
+  quota: string;
+}
+
+export interface AccountData {
+  name: string;
+  email: string;
+  lang: string;
+  is_admin: boolean;
+  two_factor_enabled: boolean;
+  two_factor_pending: { secret: string; qr_code_svg: string } | null;
+}

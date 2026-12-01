@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'failed' => 'These credentials do not match our records.',
+    'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
+    'sign-in' => 'Sign in',
+    'sign-out' => 'Sign out',
+    'register' => 'Create account',
+    'name' => 'Name',
+    'email' => 'Email address',
+    'password' => 'Password',
+    'password-confirm' => 'Confirm password',
+    'remember' => 'Remember me',
+    'forgot' => 'Forgot your password?',
+    'send-reset-link' => 'Email me a reset link',
+    'reset-link-sent' => 'If that address has an account, a reset link is on its way.',
+    'reset-password' => 'Reset password',
+    'reset-invalid' => 'This reset link is invalid or has expired.',
+    'password-reset-done' => 'Your password was changed. You can sign in now.',
+    'first-account' => 'Create the first account. It becomes the administrator of this instance.',
+    '2fa-title' => 'Two-factor authentication',
+    '2fa-description' => 'Enter the 6-digit code from your authenticator app to continue.',
+    '2fa-field-code' => 'Authentication code',
+    '2fa-btn-verify' => 'Verify',
+    '2fa-invalid-code' => 'The provided code is invalid.',
+];

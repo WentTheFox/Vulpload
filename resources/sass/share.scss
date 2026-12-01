@@ -1,0 +1,28 @@
+.gallery-item { display: block; position: relative; color: inherit; }
+.gallery-item:focus-visible { outline: 3px solid var(--bs-primary); outline-offset: -3px; }
+.gallery-placeholder { display: block; aspect-ratio: 1; }
+.gallery-badge { position: absolute; left: 6px; bottom: 6px; padding: 5px 7px; border-radius: 4px; line-height: 1; color: #fff; background: rgba(0, 0, 0, .65); pointer-events: none; }
+html.viewer-open { overflow: hidden; }
+
+.viewer { position: fixed; inset: 0; z-index: 1050; display: flex; flex-direction: column; height: 100vh; height: 100dvh; color: #fff; background: #0a0a0a; overscroll-behavior: contain; }
+.viewer[hidden] { display: none; }
+.viewer:focus { outline: none; }
+.viewer-bar { display: flex; align-items: center; gap: .5rem; padding: max(.5rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) .5rem max(.75rem, env(safe-area-inset-left)); }
+.viewer-count { flex: none; opacity: .75; font-variant-numeric: tabular-nums; }
+.viewer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: transparent; cursor: pointer; }
+.viewer-btn:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+.viewer-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.viewer-btn:disabled { opacity: .25; cursor: default; background: transparent; }
+// Single-finger gestures are ours (swipe to move on / down to close); pinching still zooms the page
+.viewer-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
+.viewer-stage img, .viewer-stage video { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer-stage video { width: 100%; height: 100%; background: #000; }
+.viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0, 0, 0, .35); }
+.viewer-nav.prev { left: max(.5rem, env(safe-area-inset-left)); }
+.viewer-nav.next { right: max(.5rem, env(safe-area-inset-right)); }
+.viewer-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; pointer-events: none; }
+.viewer-spinner { width: 2.5rem; height: 2.5rem; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-radius: 50%; animation: viewer-spin .8s linear infinite; }
+@keyframes viewer-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .viewer-spinner { animation-duration: 2.4s; } }
+@media print { .d-print-none { display: none !important; } }

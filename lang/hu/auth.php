@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'failed' => 'Ezek az adatok nem egyeznek a nyilvántartásunkkal.',
+    'throttle' => 'Túl sok bejelentkezési kísérlet. Próbáld újra :seconds másodperc múlva.',
+    'sign-in' => 'Bejelentkezés',
+    'sign-out' => 'Kijelentkezés',
+    'register' => 'Fiók létrehozása',
+    'name' => 'Név',
+    'email' => 'E-mail-cím',
+    'password' => 'Jelszó',
+    'password-confirm' => 'Jelszó megerősítése',
+    'remember' => 'Emlékezz rám',
+    'forgot' => 'Elfelejtetted a jelszavad?',
+    'send-reset-link' => 'Jelszó-visszaállító hivatkozás küldése',
+    'reset-link-sent' => 'Ha ehhez a címhez tartozik fiók, a visszaállító hivatkozás úton van.',
+    'reset-password' => 'Jelszó visszaállítása',
+    'reset-invalid' => 'Ez a visszaállító hivatkozás érvénytelen vagy lejárt.',
+    'password-reset-done' => 'A jelszavad megváltozott. Most már bejelentkezhetsz.',
+    'first-account' => 'Hozd létre az első fiókot. Ez lesz a példány adminisztrátora.',
+    '2fa-title' => 'Kétlépcsős azonosítás',
+    '2fa-description' => 'A folytatáshoz add meg a hitelesítő alkalmazás 6 számjegyű kódját.',
+    '2fa-field-code' => 'Hitelesítő kód',
+    '2fa-btn-verify' => 'Ellenőrzés',
+    '2fa-invalid-code' => 'A megadott kód érvénytelen.',
+];

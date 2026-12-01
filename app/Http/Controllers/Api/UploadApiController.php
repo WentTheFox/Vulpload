@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\ImageUploadKey;
+use App\Models\Upload;
+use App\Services\Domains;
+use App\Services\UploadService;
+use App\Services\UploadStorage;
+use Dedoc\Scramble\Attributes\BodyParameter;
+use Dedoc\Scramble\Attributes\PathParameter;
+use Dedoc\Scramble\Attributes\Response as ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class UploadApiController extends Controller
+{
+    public function __construct(
+        private readonly UploadService $uploads,
+        private readonly UploadStorage $storage,
+        private readonly Domains $domains,
+    ) {}
+
+    #[BodyParameter('upload_key', 'Secret upload key from your account.', required: true, type: 'string')]
+    #[BodyParameter('file', 'Image, WebM or MP4 video file to upload. GIFs, WebM and MP4 videos are kept as-is; all other formats are re-encoded as PNG.', required: true)]
+    #[BodyParameter('domain', 'Optional secondary domain to serve the file from.', required: false, type: 'string')]
+    #[ApiResponse(status: 200, type: 'array{id: string, full: string, full_png: string|null, full_jpg: string|null, preview: string, delete_url: string}', description: 'URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads. full_jpg is null for video uploads; preview is a frame of the video, or the full file URL when no frame could be taken. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.')]
+    #[ApiResponse(status: 400, type: 'array<string, list<string>>', description: 'Validation errors keyed by field name.')]
+    #[ApiResponse(status: 401, description: 'Invalid or missing upload key.')]
+    #[ApiResponse(status: 422, description: 'Uploading the file would exceed the account\'s storage quota.')]
+    public function upload(Request $request): JsonResponse
+    {
+        $rules = [
+            'upload_key' => 'bail|required|string',
+            'domain' => 'nullable|string',
+            'file' => 'bail|required|mimes:'.UploadService::ALLOWED_MIMES,
+        ];
+        $validator = Validator::make($request->all(array_keys($rules)), $rules);
+        if ($validator->fails()) {
+            return response()->json($validator->messages(), 400);
+        }
+        $validated = $validator->valid();
+
+        $secondary = isset($validated['domain']) && $this->domains->secondary() !== null && $validated['domain'] === $this->domains->secondary();
+
+        // Only root-level keys work here - a folder's key is only valid on POST /api/upload/{key}.
+        $key = ImageUploadKey::whereNull('folder_id')->where('upload_key', $validated['upload_key'])->first();
+        if ($key === null) {
+            abort(401);
+        }
+
+        return $this->handle($key, null, $validated['file'], $secondary);
+    }
+
+    #[PathParameter('key', 'Secret upload key from your account, or from one of your folders. Uploading to a folder\'s key automatically places the file in that folder - no other parameters are needed, just POST the file to this URL (similar to an AWS pre-signed URL).', type: 'string')]
+    #[BodyParameter('file', 'Image, WebM or MP4 video file to upload. GIFs, WebM and MP4 videos are kept as-is; all other formats are re-encoded as PNG unless the target folder has conversion disabled.', required: true)]
+    #[ApiResponse(status: 200, type: 'array{id: string, full: string, full_png: string|null, full_jpg: string|null, preview: string, delete_url: string}', description: 'URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads and for uploads into a folder with conversion disabled. full_jpg is null when the target folder has conversion disabled or the file is a video. preview falls back to the full file URL when the target folder has thumbnails disabled or no thumbnail could be made. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.')]
+    #[ApiResponse(status: 400, type: 'array<string, list<string>>', description: 'Validation errors keyed by field name.')]
+    #[ApiResponse(status: 401, description: 'Invalid or unrecognized key.')]
+    #[ApiResponse(status: 422, description: 'Uploading the file would exceed the account\'s storage quota.')]
+    public function uploadByKey(Request $request, string $key): JsonResponse
+    {
+        $uploadKey = ImageUploadKey::where('upload_key', $key)->with('folder')->first();
+        if ($uploadKey === null) {
+            abort(401);
+        }
+
+        $validator = Validator::make($request->all(['file']), ['file' => 'bail|required|mimes:'.UploadService::ALLOWED_MIMES]);
+        if ($validator->fails()) {
+            return response()->json($validator->messages(), 400);
+        }
+
+        return $this->handle($uploadKey, $uploadKey->folder, $validator->valid()['file'], $uploadKey->folder->secondary_domain ?? false);
+    }
+
+    private function handle(ImageUploadKey $key, $folder, $file, bool $secondary): JsonResponse
+    {
+        $user = $key->user;
+
+        if (! $this->storage->ensureDirectory()) {
+            return response()->json(['message' => 'Could not create upload directory'], 500);
+        }
+        if ($this->uploads->wouldExceedQuota($user, $file->getSize())) {
+            return response()->json(['message' => $this->uploads->quotaMessage()], 422);
+        }
+
+        return response()->json($this->uploads->store($file, $user, $folder, $secondary));
+    }
+
+    #[PathParameter('deleteKey', 'The delete_url secret returned when the file was uploaded.', type: 'string')]
+    #[ApiResponse(status: 200, description: 'The file was permanently deleted.')]
+    #[ApiResponse(status: 404, description: 'No file found for this delete key (already deleted, or the key is invalid).')]
+    public function deleteByKey(string $deleteKey): JsonResponse
+    {
+        $upload = Upload::where('delete_key', $deleteKey)->first();
+        if ($upload === null) {
+            abort(404);
+        }
+
+        $upload->deleteFiles();
+        $upload->delete();
+
+        return response()->json(['message' => 'File deleted.']);
+    }
+}
