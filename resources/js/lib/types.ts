@@ -2,8 +2,8 @@ export interface BootData {
   user: { name: string; email: string; lang: string; is_admin: boolean };
   root_key: string | null;
   max_file_bytes: number;
-  secondary_domain: string | null;
-  primary_domain: string | null;
+  default_domain: string;
+  domains: { id: string; host: string }[];
   languages: Record<string, string>;
   api_docs_url: string;
   locale: string;
@@ -16,7 +16,7 @@ export interface UploadFolder {
   name: string;
   disable_thumbnails: boolean;
   disable_conversion: boolean;
-  secondary_domain: boolean;
+  domain_id: string | null;
   upload_count: number;
   upload_key: string | null;
   upload_url: string | null;

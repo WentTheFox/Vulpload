@@ -33,7 +33,17 @@ async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
-async function setting(flag: 'disable_thumbnails' | 'disable_conversion' | 'secondary_domain', value: boolean) {
+const domainOptions = computed(() => [
+  { value: '', text: props.boot.default_domain },
+  ...props.boot.domains.map((d) => ({ value: d.id, text: d.host })),
+]);
+
+async function setDomain(domainId: string | null) {
+  const folder = await run(() => put<UploadFolder>(`/uploads/folders/${props.folder.id}`, { domain_id: domainId }));
+  if (folder) emit('updated', folder);
+}
+
+async function setting(flag: 'disable_thumbnails' | 'disable_conversion', value: boolean) {
   const folder = await run(() => put<UploadFolder>(`/uploads/folders/${props.folder.id}`, { [flag]: value }));
   if (folder) emit('updated', folder);
 }
@@ -70,13 +80,9 @@ async function shareLang(lang: string) {
     <BFormCheckbox :model-value="folder.disable_conversion" @update:model-value="(v) => setting('disable_conversion', v === true)">
       {{ t('folder-settings-conversion') }}
     </BFormCheckbox>
-    <BFormCheckbox
-      v-if="boot.secondary_domain"
-      :model-value="folder.secondary_domain"
-      @update:model-value="(v) => setting('secondary_domain', v === true)"
-    >
-      {{ t('folder-settings-secondary-domain') }} ({{ boot.secondary_domain }})
-    </BFormCheckbox>
+    <BFormGroup v-if="boot.domains.length" :label="t('folder-settings-domain')" label-for="folder-domain" class="mt-2">
+      <BFormSelect id="folder-domain" :model-value="folder.domain_id ?? ''" :options="domainOptions" class="w-auto" @update:model-value="(v) => setDomain(v === '' ? null : String(v))" />
+    </BFormGroup>
 
     <h4 class="h6 mt-4">{{ t('folder-key-heading') }}</h4>
     <p class="small text-body-secondary mb-1">{{ t('folder-key-description') }}</p>

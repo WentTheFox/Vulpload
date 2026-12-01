@@ -7,12 +7,12 @@ import type { BootData } from '../../resources/js/lib/types';
 
 const boot: BootData = {
   user: { name: 'Me', email: 'me@example.com', lang: 'en', is_admin: true },
-  root_key: 'secret-root-key', max_file_bytes: 1048576, secondary_domain: 'example.org', primary_domain: 'example.test',
+  root_key: 'secret-root-key', max_file_bytes: 1048576, default_domain: 'example.test', domains: [{ id: 'd1', host: 'example.org' }],
   languages: { en: 'English', hu: 'Magyar' }, api_docs_url: '/docs/api', locale: 'en', messages: {},
 };
 
 const folder = {
-  id: 'f1', parent_id: null, name: 'Holiday', disable_thumbnails: false, disable_conversion: false, secondary_domain: false,
+  id: 'f1', parent_id: null, name: 'Holiday', disable_thumbnails: false, disable_conversion: false, domain_id: null,
   upload_count: 1, upload_key: 'fk', upload_url: 'http://x/api/upload/fk', share_url: null, share_expires_at: null, share_expired: false, share_lang: 'en',
 };
 const upload = {

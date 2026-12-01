@@ -34,7 +34,6 @@ return [
     'folder-settings' => 'Folder settings',
     'folder-settings-thumbnails' => 'Disable thumbnail generation for files uploaded into this folder',
     'folder-settings-conversion' => 'Disable format conversion (PNG re-encode + JPEG copy) for files uploaded into this folder',
-    'folder-settings-secondary-domain' => 'Serve files from the secondary domain',
     'folder-key-heading' => 'Folder upload URL',
     'folder-key-description' => 'POST file(s) directly to this URL - no other parameters needed.',
     'folder-apidocs-link' => 'API documentation for this URL',
@@ -107,4 +106,5 @@ return [
     'passkey-never-used' => 'never',
     'confirm-password-title' => 'Confirm your password',
     'confirm-password-text' => 'For your security, enter your password to continue.',
+    'folder-settings-domain' => 'Domain for the share link and the files',
 ];

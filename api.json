@@ -34,7 +34,7 @@
                                     },
                                     "domain": {
                                         "type": "string",
-                                        "description": "Optional secondary domain to serve the file from."
+                                        "description": "Optional custom domain (a verified one of this instance) to serve the file from."
                                     }
                                 },
                                 "required": [

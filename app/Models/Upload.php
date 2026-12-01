@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  * @property CarbonInterface|null $uploaded_at
  * @property int|null $width
  * @property int|null $height
- * @property bool $secondary_domain
+ * @property string|null $domain_id Custom domain the file is served from; null = the default domain
  */
 class Upload extends Model
 {
@@ -36,14 +36,13 @@ class Upload extends Model
 
     protected $fillable = [
         'uploaded_by', 'folder_id', 'orig_filename', 'filename', 'delete_key', 'extension', 'mimetype',
-        'size', 'additional_size', 'uploaded_at', 'width', 'height', 'secondary_domain',
+        'size', 'additional_size', 'uploaded_at', 'width', 'height', 'domain_id',
     ];
 
     protected function casts(): array
     {
         return [
             'uploaded_at' => 'datetime',
-            'secondary_domain' => 'bool',
             'size' => 'int',
             'additional_size' => 'int',
         ];
@@ -75,7 +74,7 @@ class Upload extends Model
 
     public function getHostAttribute(): string
     {
-        return app(Domains::class)->imageHost($this->secondary_domain);
+        return app(Domains::class)->imageHost($this->domain_id);
     }
 
     public function getOriginalSizeAttribute(): int

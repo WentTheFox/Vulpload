@@ -138,7 +138,7 @@ class UploadsController extends Controller
             return Response::fail(__('uploads.upload-over-quota', ['max' => Format::bytes($this->uploads->quota())]));
         }
 
-        return Response::done(['upload' => $this->uploads->store($file, $user, $folder, $folder->secondary_domain ?? false)]);
+        return Response::done(['upload' => $this->uploads->store($file, $user, $folder)]);
     }
 
     /** Deletes the signed-in user's own files among the given ids; other people's ids are ignored like unknown ones. */

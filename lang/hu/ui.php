@@ -34,7 +34,6 @@ return [
     'folder-settings' => 'Mappa beállításai',
     'folder-settings-thumbnails' => 'Bélyegképek készítésének kikapcsolása az ebbe a mappába feltöltött fájloknál',
     'folder-settings-conversion' => 'Formátumátalakítás kikapcsolása (PNG-átkódolás + JPEG-másolat) az ebbe a mappába feltöltött fájloknál',
-    'folder-settings-secondary-domain' => 'Fájlok kiszolgálása a másodlagos domainről',
     'folder-key-heading' => 'A mappa feltöltési URL-je',
     'folder-key-description' => 'POST-old a fájl(oka)t közvetlenül erre az URL-re - más paraméter nem kell.',
     'folder-apidocs-link' => 'API-dokumentáció ehhez az URL-hez',
@@ -107,4 +106,5 @@ return [
     'passkey-never-used' => 'soha',
     'confirm-password-title' => 'Erősítsd meg a jelszavad',
     'confirm-password-text' => 'A biztonságod érdekében a folytatáshoz add meg a jelszavad.',
+    'folder-settings-domain' => 'A megosztási hivatkozás és a fájlok domainje',
 ];

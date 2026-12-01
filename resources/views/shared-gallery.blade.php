@@ -1,5 +1,5 @@
 @php
-    // Relative on purpose: the page may be served from the primary or the secondary domain (proxied), and the files must come from the same host (CSP is 'self')
+    // Relative on purpose: the page may be served from the default or any custom domain (proxied), and the files must come from the same host (CSP is 'self')
     $base = '/s/'.$folder->share_token;
     $langQuery = request()->query('lang') ? '?lang='.$lang : '';
     $all = $sections->flatten();

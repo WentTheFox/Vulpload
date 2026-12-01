@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Dns\DnsResolver;
+use App\Services\Dns\PhpDnsResolver;
 use App\Services\Domains;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -14,6 +16,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Domains::class);
+        $this->app->bind(DnsResolver::class, PhpDnsResolver::class);
     }
 
     public function boot(): void

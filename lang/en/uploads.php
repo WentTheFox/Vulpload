@@ -6,4 +6,5 @@ return [
     'folder-name-taken' => 'A folder with this name already exists here.',
     'wipe-notfound' => 'Could not find the specified files.',
     'upload-over-quota' => 'Uploading this would exceed the :max maximum uploadable amount. Delete some files and try again.',
+    'domain-not-found' => 'The selected domain does not exist or is not verified.',
 ];

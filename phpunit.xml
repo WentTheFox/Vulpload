@@ -20,8 +20,6 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_URL" value="http://example.test"/>
-        <env name="PRIMARY_DOMAIN" value="example.test"/>
-        <env name="SECONDARY_DOMAIN" value="example.org"/>
         <env name="REGISTRATION_ENABLED" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

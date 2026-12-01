@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Domain;
 use App\Support\BlindIndex;
 use Illuminate\Console\Command;
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,6 +22,7 @@ class ImportLegacy extends Command
     protected $signature = 'vulpload:import
         {--connection=import : Name of the (read-only) source database connection}
         {--old-app-key= : APP_KEY of the source application (base64:...), or set IMPORT_OLD_APP_KEY}
+        {--secondary-domain= : Host the source served its secondary-domain folders and files from; it becomes a verified custom domain here}
         {--dry-run : Do everything, then roll the changes back and just report}';
 
     protected $description = 'Import accounts, folders, upload keys and uploads from an earlier deployment';
@@ -36,6 +39,8 @@ class ImportLegacy extends Command
         $oldKeyBytes = base64_decode(Str::after($oldKey, 'base64:'));
         $decrypter = new Encrypter($oldKeyBytes, config('app.cipher'));
 
+        $secondaryHost = strtolower(trim((string) $this->option('secondary-domain')));
+        $secondaryId = null;
         $counts = ['users' => 0, 'folders' => 0, 'keys' => 0, 'uploads' => 0];
         $dry = (bool) $this->option('dry-run');
 
@@ -45,6 +50,17 @@ class ImportLegacy extends Command
                 ->merge($source->table('upload_folders')->pluck('user_id'))
                 ->merge($source->table('image_upload_keys')->pluck('user_id'))
                 ->unique()->values();
+
+            $domainFor = function (bool $secondary) use ($secondaryHost, &$secondaryId): ?string {
+                if (! $secondary) {
+                    return null;
+                }
+                if ($secondaryHost === '') {
+                    throw new \RuntimeException('The source has secondary-domain rows; pass --secondary-domain=<host>.');
+                }
+
+                return $secondaryId ??= $this->secondaryDomainId($secondaryHost);
+            };
 
             foreach ($source->table('users')->whereIn('id', $userIds)->get() as $row) {
                 $secret = $row->two_factor_secret ?? null;
@@ -64,7 +80,7 @@ class ImportLegacy extends Command
             // Parents first, so the foreign key holds
             $folders = $source->table('upload_folders')->get()->keyBy('id');
             $done = [];
-            $import = function ($folder) use (&$import, $folders, &$done, $decrypter, &$counts) {
+            $import = function ($folder) use (&$import, $folders, &$done, $decrypter, &$counts, $domainFor) {
                 if (isset($done[$folder->id])) {
                     return;
                 }
@@ -78,7 +94,7 @@ class ImportLegacy extends Command
                     'name' => $folder->name,
                     'disable_thumbnails' => (bool) $folder->disable_thumbnails,
                     'disable_conversion' => (bool) $folder->disable_conversion,
-                    'secondary_domain' => (bool) $folder->secondary_domain,
+                    'domain_id' => $domainFor((bool) $folder->secondary_domain),
                     'share_token' => $token ? Crypt::encryptString($token) : null,
                     'share_token_index' => BlindIndex::make($token),
                     'share_expires_at' => $folder->share_expires_at,
@@ -114,7 +130,7 @@ class ImportLegacy extends Command
                     'uploaded_at' => $upload->uploaded_at,
                     'width' => $upload->width,
                     'height' => $upload->height,
-                    'secondary_domain' => (bool) ($upload->secondary_domain ?? false),
+                    'domain_id' => $domainFor((bool) ($upload->secondary_domain ?? false)),
                 ]);
                 $counts['uploads']++;
             }
@@ -131,6 +147,20 @@ class ImportLegacy extends Command
         $this->info($dry ? 'Dry run: nothing was written.' : 'Import finished. Now copy the uploads volume and run upload:recalculate.');
 
         return self::SUCCESS;
+    }
+
+    /** The imported secondary domain: carried over as already verified (it was serving before), unless it exists. */
+    private function secondaryDomainId(string $host): string
+    {
+        $existing = DB::table('domains')->where('host', $host)->value('id');
+        if ($existing !== null) {
+            return $existing;
+        }
+        $id = (string) Str::uuid();
+        DB::table('domains')->insert(['id' => $id, 'host' => $host, 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        Cache::forget(Domain::CACHE_KEY);
+
+        return $id;
     }
 
     /** Inserts the row, or updates it when its id is already here; the id is always kept. */

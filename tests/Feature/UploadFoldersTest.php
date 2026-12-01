@@ -58,7 +58,7 @@ class UploadFoldersTest extends TestCase
 
         $response = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertOk();
 
@@ -84,7 +84,7 @@ class UploadFoldersTest extends TestCase
 
         $json = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertOk()->json();
 
@@ -123,7 +123,7 @@ class UploadFoldersTest extends TestCase
 
         $json = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => $webm,
         ])->assertOk()->json();
         $this->trackUploadFiles($json);
@@ -171,7 +171,7 @@ class UploadFoldersTest extends TestCase
 
         $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->createWithContent('test.txt', 'not a real file'),
         ])->assertStatus(400);
     }
@@ -194,7 +194,7 @@ class UploadFoldersTest extends TestCase
 
         $this->postJson('/api/upload', [
             'upload_key' => $folderKey->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertStatus(401);
     }
@@ -235,12 +235,12 @@ class UploadFoldersTest extends TestCase
         $this->assertFileDoesNotExist("$dir/{$upload->filename}p.png");
     }
 
-    public function test_upload_by_key_uses_folders_secondary_domain_setting()
+    public function test_upload_by_key_uses_the_folders_domain()
     {
         $user = $this->makeUser();
         $this->enableUploads($user);
 
-        $folder = new UploadFolder(['user_id' => $user->id, 'name' => 'SecondaryFolder', 'secondary_domain' => true]);
+        $folder = new UploadFolder(['user_id' => $user->id, 'name' => 'SecondaryFolder', 'domain_id' => $this->customDomain()->id]);
         $folder->save();
         $folderKey = new ImageUploadKey(['user_id' => $user->id, 'folder_id' => $folder->id]);
         $folderKey->generateUploadKey();
@@ -251,7 +251,7 @@ class UploadFoldersTest extends TestCase
         ])->assertOk()->json();
         $this->trackUploadFiles($json);
 
-        $this->assertStringContainsString('https://i.'.config('vulpload.secondary_domain'), $json['full']);
+        $this->assertStringContainsString('https://i.example.org/', $json['full']);
     }
 
     public function test_upload_by_key_enforces_quota()
@@ -272,7 +272,7 @@ class UploadFoldersTest extends TestCase
     {
         $this->postJson('/api/upload', [
             'upload_key' => 'not-a-real-key',
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->image('test.png', 10, 10),
         ])->assertStatus(401);
 
@@ -294,7 +294,7 @@ class UploadFoldersTest extends TestCase
         $this->assertStringContainsString($create['upload_key'], $create['upload_url']);
         $this->assertFalse($create['disable_thumbnails']);
         $this->assertFalse($create['disable_conversion']);
-        $this->assertFalse($create['secondary_domain']);
+        $this->assertNull($create['domain_id']);
 
         // Duplicate sibling name is rejected
         $this->postJson('/uploads/folders', ['name' => 'Screenshots'])
@@ -317,10 +317,15 @@ class UploadFoldersTest extends TestCase
             ->assertJsonPath('name', 'Renamed');
 
         // Toggle settings
-        $this->putJson("/uploads/folders/{$sub['id']}", ['disable_thumbnails' => true, 'secondary_domain' => true])
+        $domain = $this->customDomain();
+        $this->putJson("/uploads/folders/{$sub['id']}", ['disable_thumbnails' => true, 'domain_id' => $domain->id])
             ->assertOk()
             ->assertJsonPath('disable_thumbnails', true)
-            ->assertJsonPath('secondary_domain', true);
+            ->assertJsonPath('domain_id', $domain->id);
+        // Only verified domains can be chosen
+        $unverified = $this->customDomain('pending.example', false);
+        $this->putJson("/uploads/folders/{$sub['id']}", ['domain_id' => $unverified->id])->assertStatus(422);
+        $this->putJson("/uploads/folders/{$sub['id']}", ['domain_id' => null])->assertOk()->assertJsonPath('domain_id', null);
 
         // Key regen changes the value and the URL
         $regen = $this->postJson("/uploads/folders/{$sub['id']}/regen")->assertOk()->json();
@@ -354,7 +359,7 @@ class UploadFoldersTest extends TestCase
 
         $rootUpload = $this->postJson('/api/upload', [
             'upload_key' => $rootKey->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->image('root.png', 10, 10),
         ])->assertOk()->json();
         $this->trackUploadFiles($rootUpload);
@@ -456,7 +461,7 @@ class UploadFoldersTest extends TestCase
 
         $json = $this->postJson('/api/upload', [
             'upload_key' => $key->upload_key,
-            'domain' => config('vulpload.secondary_domain'),
+            'domain' => 'example.org',
             'file' => UploadedFile::fake()->createWithContent('clip.webm', file_get_contents(base_path('tests/Fixtures/test.webm'))),
         ])->assertOk()->json();
         $this->trackUploadFiles($json);

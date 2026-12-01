@@ -25,45 +25,75 @@ class DomainsTest extends TestCase
         return UploadedFile::fake()->image('a.png', 10, 10);
     }
 
-    public function test_urls_use_the_image_host_of_the_chosen_domain(): void
+    private function sharedFolder(User $user, array $attributes = []): UploadFolder
     {
-        $key = $this->user()->rootImageUploadKey()->firstOrFail()->upload_key;
+        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Trip', ...$attributes]);
+        $folder->share_token = UploadFolder::makeShareToken();
+        $folder->save();
 
-        $primary = $this->postJson('/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.test/', $primary['full']);
-        $this->assertStringStartsWith('https://i.example.test/', $primary['preview']);
-
-        // The legacy `domain` parameter picks the secondary host
-        $secondary = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.org/', $secondary['full']);
-
-        // An unknown domain is ignored rather than trusted
-        $other = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => 'evil.example', 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.test/', $other['full']);
+        return $folder;
     }
 
-    public function test_a_folders_secondary_domain_setting_picks_the_host(): void
+    public function test_urls_use_the_file_host_of_the_chosen_domain(): void
+    {
+        $this->customDomain();
+        $key = $this->user()->rootImageUploadKey()->firstOrFail()->upload_key;
+
+        // The default domain is the host of APP_URL
+        $default = $this->postJson('/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.example.test/', $default['full']);
+        $this->assertStringStartsWith('https://i.example.test/', $default['preview']);
+
+        // The legacy `domain` parameter picks a verified custom domain
+        $custom = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => 'example.org', 'file' => $this->image()])->assertOk()->json();
+        $this->assertStringStartsWith('https://i.example.org/', $custom['full']);
+        $this->assertSame(Domains::class, get_class(app(Domains::class)));
+        $this->assertNotNull(Upload::findOrFail($custom['id'])->domain_id);
+
+        // Unknown or unverified domains are ignored rather than trusted
+        $this->customDomain('pending.example', false);
+        foreach (['evil.example', 'pending.example'] as $domain) {
+            $other = $this->postJson('/api/upload', ['upload_key' => $key, 'domain' => $domain, 'file' => $this->image()])->assertOk()->json();
+            $this->assertStringStartsWith('https://i.example.test/', $other['full']);
+        }
+    }
+
+    public function test_a_folders_domain_picks_the_host(): void
     {
         $user = $this->user();
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'F', 'secondary_domain' => true]);
+        $domain = $this->customDomain();
+        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'F', 'domain_id' => $domain->id]);
         $key = new ImageUploadKey(['user_id' => $user->id, 'folder_id' => $folder->id]);
         $key->generateUploadKey();
         $key->save();
 
         $json = $this->postJson("/api/upload/{$key->upload_key}", ['file' => $this->image()])->assertOk()->json();
         $this->assertStringStartsWith('https://i.example.org/', $json['full']);
-        $this->assertTrue(Upload::findOrFail($json['id'])->secondary_domain);
+        $this->assertSame($domain->id, Upload::findOrFail($json['id'])->domain_id);
     }
 
-    public function test_the_upload_api_and_share_pages_answer_on_both_domains(): void
+    public function test_files_fall_back_to_the_default_host_when_their_domain_is_no_longer_verified(): void
     {
         $user = $this->user();
-        $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Trip', 'secondary_domain' => true]);
+        $domain = $this->customDomain();
+        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'F', 'domain_id' => $domain->id]);
         $folder->share_token = UploadFolder::makeShareToken();
         $folder->save();
+        $this->assertStringStartsWith('http://example.org/s/', $folder->shareUrl());
 
-        foreach (['http://example.test', 'http://example.org', 'http://i.example.test'] as $host) {
+        $domain->update(['verified_at' => null]);
+
+        $this->assertStringStartsWith('http://example.test/s/', $folder->fresh()->shareUrl());
+    }
+
+    public function test_the_upload_api_and_share_pages_answer_on_every_served_host(): void
+    {
+        $user = $this->user();
+        $this->customDomain();
+        $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
+        $folder = $this->sharedFolder($user);
+
+        foreach (['http://example.test', 'http://example.org', 'http://i.example.org'] as $host) {
             $this->postJson("$host/api/upload", ['upload_key' => $key, 'file' => $this->image()])->assertOk();
             $this->get("$host/s/{$folder->share_token}")->assertOk()->assertSee('Trip');
         }
@@ -72,79 +102,52 @@ class DomainsTest extends TestCase
     public function test_share_urls_point_at_the_folders_domain(): void
     {
         $user = $this->user();
-        $primary = UploadFolder::create(['user_id' => $user->id, 'name' => 'P']);
-        $secondary = UploadFolder::create(['user_id' => $user->id, 'name' => 'S', 'secondary_domain' => true]);
-        foreach ([$primary, $secondary] as $folder) {
-            $folder->share_token = UploadFolder::makeShareToken();
-            $folder->save();
-        }
+        $domain = $this->customDomain();
 
-        $this->assertStringStartsWith('http://example.test/s/', $primary->shareUrl());
-        $this->assertStringStartsWith('http://example.org/s/', $secondary->shareUrl());
+        $this->assertStringStartsWith('http://example.test/s/', $this->sharedFolder($user)->shareUrl());
+        $this->assertStringStartsWith('http://example.org/s/', $this->sharedFolder($user, ['name' => 'S', 'domain_id' => $domain->id])->shareUrl());
     }
 
     public function test_the_share_page_only_allows_images_from_itself(): void
     {
-        $user = $this->user();
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Trip']);
-        $folder->share_token = UploadFolder::makeShareToken();
-        $folder->save();
+        $csp = $this->get($this->sharedFolder($this->user())->shareUrl())->headers->get('Content-Security-Policy');
 
-        $csp = $this->get($folder->shareUrl())->headers->get('Content-Security-Policy');
-        $this->assertStringContainsString("img-src 'self'", $csp);
-        $this->assertStringContainsString("img-src 'self';", $csp); // no other image host
-    }
-
-    public function test_hosts_outside_the_configured_domains_are_refused(): void
-    {
-        $domains = app(Domains::class);
-        $patterns = $domains->trustedHostPatterns();
-
-        $matches = fn (string $host) => collect($patterns)->contains(fn ($p) => preg_match('{'.$p.'}i', $host) === 1);
-        $this->assertTrue($matches('example.test'));
-        $this->assertTrue($matches('i.example.org'));
-        $this->assertFalse($matches('example.test.evil.example'));
-        $this->assertFalse($matches('evil.example'));
+        $this->assertStringContainsString("img-src 'self';", $csp);
     }
 
     public function test_sign_in_and_the_dashboard_only_exist_on_the_app_host(): void
     {
         $user = $this->user();
+        $this->customDomain();
 
-        // The app host (APP_URL) offers everything
         $this->get('http://example.test/login')->assertOk();
         $this->actingAs($user)->get('http://example.test/uploads')->assertOk();
-        $this->getJson('http://example.test/uploads/list')->assertOk();
 
-        // The secondary domain and the file host only serve public things
         foreach (['http://example.org', 'http://i.example.test', 'http://i.example.org'] as $host) {
-            foreach (['/login', '/register', '/forgot-password', '/uploads', '/account'] as $path) {
+            foreach (['/login', '/register', '/forgot-password', '/uploads', '/account', '/domains'] as $path) {
                 $this->get($host.$path)->assertNotFound();
             }
             $this->getJson("$host/uploads/list")->assertNotFound();
+            $this->getJson("$host/domains/data")->assertNotFound();
             $this->getJson("$host/passkeys/login/options")->assertNotFound();
             $this->postJson("$host/confirm-password", ['password' => 'x'])->assertNotFound();
             $this->get("$host/health")->assertOk();
         }
     }
 
-    public function test_a_separate_primary_domain_is_public_only_too(): void
+    public function test_only_verified_domains_are_trusted_hosts(): void
     {
-        config(['app.url' => 'http://app.example.test', 'vulpload.primary_domain' => 'example.test']);
-        $user = $this->user();
-        $folder = UploadFolder::create(['user_id' => $user->id, 'name' => 'Trip']);
-        $folder->share_token = UploadFolder::makeShareToken();
-        $folder->save();
+        $this->customDomain();
+        $this->customDomain('pending.example', false);
 
-        $this->get('http://app.example.test/login')->assertOk();
-        $this->get('http://example.test/login')->assertNotFound();
+        $matches = fn (string $host) => collect(app(Domains::class)->trustedHostPatterns())
+            ->contains(fn ($p) => preg_match('{'.$p.'}i', $host) === 1);
 
-        // The share link and the files are on the public domain, and it answers there
-        $this->assertStringStartsWith('http://example.test/s/', $folder->shareUrl());
-        $this->get($folder->shareUrl())->assertOk();
-        $this->get('http://app.example.test/s/'.$folder->share_token)->assertOk();
-        $key = $user->rootImageUploadKey()->firstOrFail()->upload_key;
-        $json = $this->postJson('http://example.test/api/upload', ['upload_key' => $key, 'file' => $this->image()])->assertOk()->json();
-        $this->assertStringStartsWith('https://i.example.test/', $json['full']);
+        foreach (['example.test', 'i.example.test', 'example.org', 'i.example.org'] as $host) {
+            $this->assertTrue($matches($host), $host);
+        }
+        foreach (['pending.example', 'example.test.evil.example', 'evil.example', 'www.example.org'] as $host) {
+            $this->assertFalse($matches($host), $host);
+        }
     }
 }

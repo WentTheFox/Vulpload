@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ImageUploadKey;
 use App\Models\UploadFolder;
 use App\Models\User;
+use App\Services\Domains;
 use App\Support\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,7 +29,7 @@ class UploadFoldersController extends Controller
             'name' => $folder->name,
             'disable_thumbnails' => $folder->disable_thumbnails,
             'disable_conversion' => $folder->disable_conversion,
-            'secondary_domain' => $folder->secondary_domain,
+            'domain_id' => $folder->domain_id,
             'upload_count' => $folder->uploads()->count(),
             'upload_key' => $key,
             'upload_url' => $key ? route('uploads.uploadByKey', ['key' => $key]) : null,
@@ -42,6 +43,16 @@ class UploadFoldersController extends Controller
     private function findOwned(string $id): ?UploadFolder
     {
         return UploadFolder::where('id', $id)->where('user_id', $this->user()->id)->first();
+    }
+
+    /** The id if it is null (the default domain) or a verified custom domain; false for anything else. */
+    private function verifiedDomainId(?string $id): string|null|false
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        return array_key_exists($id, app(Domains::class)->verified()) ? $id : false;
     }
 
     private function nameTaken(User $user, ?string $parentId, string $name, ?string $exceptId = null): bool
@@ -66,9 +77,13 @@ class UploadFoldersController extends Controller
         $validated = $request->validate([
             'name' => 'bail|required|string|max:255',
             'parent_id' => 'bail|nullable|uuid',
-            'secondary_domain' => 'bail|sometimes|boolean',
+            'domain_id' => 'bail|nullable|uuid',
         ]);
         $parentId = $validated['parent_id'] ?? null;
+        $domainId = $this->verifiedDomainId($validated['domain_id'] ?? null);
+        if ($domainId === false) {
+            return Response::fail(__('uploads.domain-not-found'));
+        }
 
         if ($parentId !== null && $this->findOwned($parentId) === null) {
             return Response::fail(__('uploads.folder-not-found'), code: 404);
@@ -77,12 +92,12 @@ class UploadFoldersController extends Controller
             return Response::fail(__('uploads.folder-name-taken'));
         }
 
-        $folder = DB::transaction(function () use ($user, $parentId, $validated) {
+        $folder = DB::transaction(function () use ($user, $parentId, $domainId, $validated) {
             $folder = new UploadFolder([
                 'user_id' => $user->id,
                 'parent_id' => $parentId,
                 'name' => $validated['name'],
-                'secondary_domain' => $validated['secondary_domain'] ?? false,
+                'domain_id' => $domainId,
             ]);
             $folder->save();
 
@@ -107,7 +122,7 @@ class UploadFoldersController extends Controller
             'name' => 'bail|sometimes|required|string|max:255',
             'disable_thumbnails' => 'bail|sometimes|boolean',
             'disable_conversion' => 'bail|sometimes|boolean',
-            'secondary_domain' => 'bail|sometimes|boolean',
+            'domain_id' => 'bail|sometimes|nullable|uuid',
         ]);
 
         if (isset($validated['name']) && $validated['name'] !== $folder->name) {
@@ -116,7 +131,14 @@ class UploadFoldersController extends Controller
             }
             $folder->name = $validated['name'];
         }
-        foreach (['disable_thumbnails', 'disable_conversion', 'secondary_domain'] as $flag) {
+        if (array_key_exists('domain_id', $validated)) {
+            $domainId = $this->verifiedDomainId($validated['domain_id']);
+            if ($domainId === false) {
+                return Response::fail(__('uploads.domain-not-found'));
+            }
+            $folder->domain_id = $domainId;
+        }
+        foreach (['disable_thumbnails', 'disable_conversion'] as $flag) {
             if (array_key_exists($flag, $validated)) {
                 $folder->$flag = $validated[$flag];
             }

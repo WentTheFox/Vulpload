@@ -5,7 +5,7 @@ import { listUrl } from '../../resources/js/lib/upload-url';
 import type { UploadFolder } from '../../resources/js/lib/types';
 
 const folder = (id: string, parent_id: string | null, name = id): UploadFolder => ({
-  id, parent_id, name, disable_thumbnails: false, disable_conversion: false, secondary_domain: false, upload_count: 0,
+  id, parent_id, name, disable_thumbnails: false, disable_conversion: false, domain_id: null, upload_count: 0,
   upload_key: null, upload_url: null, share_url: null, share_expires_at: null, share_expired: false, share_lang: 'en',
 });
 

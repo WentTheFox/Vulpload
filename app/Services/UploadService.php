@@ -41,7 +41,7 @@ class UploadService
     /**
      * @return array{id: string, full: string, full_png: string|null, full_jpg: string|null, preview: string, delete_url: string}
      */
-    public function store(UploadedFile $file, User $user, ?UploadFolder $folder, bool $secondaryDomain): array
+    public function store(UploadedFile $file, User $user, ?UploadFolder $folder, ?string $domainId = null): array
     {
         $disableThumbnails = $folder?->disable_thumbnails ?? false;
         $disableConversion = $folder?->disable_conversion ?? false;
@@ -65,7 +65,7 @@ class UploadService
         $upload->orig_filename = $file->getClientOriginalName();
         $upload->mimetype = $file->getMimeType() ?? 'application/octet-stream';
         $upload->uploaded_at = now();
-        $upload->secondary_domain = $secondaryDomain;
+        $upload->domain_id = $folder?->domain_id ?? $domainId;
         if ($isVideo) {
             $upload->width = $upload->height = null;
         } else {

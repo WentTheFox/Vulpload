@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\Domain;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -19,9 +20,13 @@ abstract class TestCase extends BaseTestCase
         $this->uploadsPath = sys_get_temp_dir().'/vulpload-test-'.bin2hex(random_bytes(6));
         config([
             'filesystems.disks.uploads.root' => $this->uploadsPath,
-            'vulpload.primary_domain' => 'example.test',
-            'vulpload.secondary_domain' => 'example.org',
         ]);
+    }
+
+    /** A verified custom domain (the default domain is the APP_URL host, example.test). */
+    protected function customDomain(string $host = 'example.org', bool $verified = true): Domain
+    {
+        return Domain::create(['host' => $host, 'verified_at' => $verified ? now() : null]);
     }
 
     protected function tearDown(): void

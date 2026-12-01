@@ -25,7 +25,7 @@ class UploadApiController extends Controller
 
     #[BodyParameter('upload_key', 'Secret upload key from your account.', required: true, type: 'string')]
     #[BodyParameter('file', 'Image, WebM or MP4 video file to upload. GIFs, WebM and MP4 videos are kept as-is; all other formats are re-encoded as PNG.', required: true)]
-    #[BodyParameter('domain', 'Optional secondary domain to serve the file from.', required: false, type: 'string')]
+    #[BodyParameter('domain', 'Optional custom domain (a verified one of this instance) to serve the file from.', required: false, type: 'string')]
     #[ApiResponse(status: 200, type: 'array{id: string, full: string, full_png: string|null, full_jpg: string|null, preview: string, delete_url: string}', description: 'URLs for the uploaded file and its preview thumbnail. full_png is null for GIF and video uploads. full_jpg is null for video uploads; preview is a frame of the video, or the full file URL when no frame could be taken. delete_url is a one-time-secret URL - send it an HTTP DELETE request (no body/auth needed) to permanently remove this file.')]
     #[ApiResponse(status: 400, type: 'array<string, list<string>>', description: 'Validation errors keyed by field name.')]
     #[ApiResponse(status: 401, description: 'Invalid or missing upload key.')]
@@ -43,7 +43,8 @@ class UploadApiController extends Controller
         }
         $validated = $validator->valid();
 
-        $secondary = isset($validated['domain']) && $this->domains->secondary() !== null && $validated['domain'] === $this->domains->secondary();
+        // The legacy `domain` parameter names one of the verified custom domains; anything else means the default
+        $domainId = $this->domains->idForHost($validated['domain'] ?? null);
 
         // Only root-level keys work here - a folder's key is only valid on POST /api/upload/{key}.
         $key = ImageUploadKey::whereNull('folder_id')->where('upload_key', $validated['upload_key'])->first();
@@ -51,7 +52,7 @@ class UploadApiController extends Controller
             abort(401);
         }
 
-        return $this->handle($key, null, $validated['file'], $secondary);
+        return $this->handle($key, null, $validated['file'], $domainId);
     }
 
     #[PathParameter('key', 'Secret upload key from your account, or from one of your folders. Uploading to a folder\'s key automatically places the file in that folder - no other parameters are needed, just POST the file to this URL (similar to an AWS pre-signed URL).', type: 'string')]
@@ -72,10 +73,10 @@ class UploadApiController extends Controller
             return response()->json($validator->messages(), 400);
         }
 
-        return $this->handle($uploadKey, $uploadKey->folder, $validator->valid()['file'], $uploadKey->folder->secondary_domain ?? false);
+        return $this->handle($uploadKey, $uploadKey->folder, $validator->valid()['file']);
     }
 
-    private function handle(ImageUploadKey $key, $folder, $file, bool $secondary): JsonResponse
+    private function handle(ImageUploadKey $key, $folder, $file, ?string $domainId = null): JsonResponse
     {
         $user = $key->user;
 
@@ -86,7 +87,7 @@ class UploadApiController extends Controller
             return response()->json(['message' => $this->uploads->quotaMessage()], 422);
         }
 
-        return response()->json($this->uploads->store($file, $user, $folder, $secondary));
+        return response()->json($this->uploads->store($file, $user, $folder, $domainId));
     }
 
     #[PathParameter('deleteKey', 'The delete_url secret returned when the file was uploaded.', type: 'string')]

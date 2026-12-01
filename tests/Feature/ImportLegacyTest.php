@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Domain;
 use App\Models\Upload;
 use App\Models\UploadFolder;
 use App\Models\User;
@@ -117,7 +118,7 @@ class ImportLegacyTest extends TestCase
     {
         $this->seedSource();
 
-        $this->artisan('vulpload:import', ['--old-app-key' => $this->oldKey])->assertSuccessful();
+        $this->artisan('vulpload:import', ['--old-app-key' => $this->oldKey, '--secondary-domain' => 'files.example.org'])->assertSuccessful();
 
         $user = User::findOrFail('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
         $this->assertTrue($user->is_admin);
@@ -141,7 +142,12 @@ class ImportLegacyTest extends TestCase
         $this->assertSame(['AbCdEfGhIj.png', 'AbCdEfGhIj.jpg', 'AbCdEfGhIjp.png'], array_values($upload->getFilenames()));
         $this->assertSame('del-1', $upload->delete_key);
         $this->assertSame(1500, $upload->size);
-        $this->assertSame('https://i.example.org', $upload->host);
+        $domain = Domain::where('host', 'files.example.org')->firstOrFail();
+        $this->assertTrue($domain->isVerified());
+        $this->assertSame($domain->id, $upload->domain_id);
+        $this->assertSame($domain->id, UploadFolder::findOrFail('cccccccc-cccc-4ccc-8ccc-cccccccccc01')->domain_id);
+        $this->assertNull(UploadFolder::findOrFail('cccccccc-cccc-4ccc-8ccc-cccccccccc02')->domain_id);
+        $this->assertSame('https://i.files.example.org', $upload->host);
 
         // And the old links resolve
         $this->get("/s/$token")->assertOk()->assertSee('Parent');
@@ -152,16 +158,27 @@ class ImportLegacyTest extends TestCase
     {
         $this->seedSource();
 
-        $this->artisan('vulpload:import', ['--old-app-key' => $this->oldKey, '--dry-run' => true])->assertSuccessful();
+        $secondary = ['--old-app-key' => $this->oldKey, '--secondary-domain' => 'files.example.org'];
+        $this->artisan('vulpload:import', $secondary + ['--dry-run' => true])->assertSuccessful();
         $this->assertSame(0, User::count());
+        $this->assertSame(0, Domain::count());
         $this->assertSame(0, Upload::count());
 
-        $this->artisan('vulpload:import', ['--old-app-key' => $this->oldKey])->assertSuccessful();
-        $this->artisan('vulpload:import', ['--old-app-key' => $this->oldKey])->assertSuccessful();
+        $this->artisan('vulpload:import', $secondary)->assertSuccessful();
+        $this->artisan('vulpload:import', $secondary)->assertSuccessful();
+        $this->assertSame(1, Domain::count());
         $this->assertSame(1, User::count());
         $this->assertSame(2, UploadFolder::count());
         $this->assertSame(1, Upload::count());
         $this->assertDatabaseCount('image_upload_keys', 2);
+    }
+
+    public function test_secondary_domain_rows_need_the_domain_to_map_them_to(): void
+    {
+        $this->seedSource();
+
+        $this->artisan('vulpload:import', ['--old-app-key' => $this->oldKey])->assertFailed();
+        $this->assertSame(0, Upload::count());
     }
 
     public function test_the_old_app_key_is_required(): void

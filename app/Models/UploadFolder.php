@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property bool $disable_thumbnails
  * @property bool $disable_conversion
- * @property bool $secondary_domain
+ * @property string|null $domain_id Custom domain this folder's files and share link use; null = the default domain
  * @property string|null $share_token Secret of the share link, null while the folder isn't shared
  * @property string|null $share_token_index Blind index of the token, for lookups
  * @property CarbonInterface|null $share_expires_at Last day the share link works
@@ -33,14 +33,13 @@ class UploadFolder extends Model
     public const SHARE_TOKEN_LENGTH = 48;
 
     protected $fillable = [
-        'user_id', 'parent_id', 'name', 'disable_thumbnails', 'disable_conversion', 'secondary_domain',
+        'user_id', 'parent_id', 'name', 'disable_thumbnails', 'disable_conversion', 'domain_id',
         'share_token', 'share_expires_at', 'share_lang',
     ];
 
     protected $attributes = [
         'disable_thumbnails' => false,
         'disable_conversion' => false,
-        'secondary_domain' => false,
         'share_lang' => 'en',
     ];
 
@@ -51,7 +50,6 @@ class UploadFolder extends Model
         return [
             'disable_thumbnails' => 'bool',
             'disable_conversion' => 'bool',
-            'secondary_domain' => 'bool',
             'share_token' => 'encrypted',
             'share_expires_at' => 'date',
         ];
@@ -93,13 +91,13 @@ class UploadFolder extends Model
         }
 
         $path = '/s/'.$this->share_token;
-        $domain = app(Domains::class)->domain($this->secondary_domain);
-        if (! $domain) {
+        $host = app(Domains::class)->hostFor($this->domain_id);
+        if ($host === app(Domains::class)->appHost()) {
             return url($path);
         }
 
-        // Same scheme as the current request, but on the folder's public domain
-        return (request()->secure() ? 'https' : 'http').'://'.$domain.$path;
+        // Same scheme as the current request, but on the folder's custom domain
+        return (request()->secure() ? 'https' : 'http').'://'.$host.$path;
     }
 
     public function user(): BelongsTo

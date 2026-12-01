@@ -1,10 +1,7 @@
 <?php
 
 return [
-    // Public domains: share pages, the upload API and files (i.<domain>) only. Sign-in and the dashboard exist on
-    // the APP_URL host alone; the primary domain defaults to that host.
-    'primary_domain' => env('PRIMARY_DOMAIN'),
-    'secondary_domain' => env('SECONDARY_DOMAIN'),
+    // Domains are managed in the app (admins add and verify them); the APP_URL host is the default one.
     'image_scheme' => env('IMAGE_SCHEME', 'https'),
 
     'registration_enabled' => (bool) env('REGISTRATION_ENABLED', false),
