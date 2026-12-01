@@ -22,19 +22,22 @@ Throttled to 400 requests/minute. These paths and the file URLs (`https://i.<dom
 
 | Host | Serves |
 |---|---|
-| `<PRIMARY_DOMAIN>` | dashboard, `/s/*` share pages, `/api/upload*` |
-| `<SECONDARY_DOMAIN>` (optional) | `/s/*` share pages and `/api/upload*` (folders can be switched to it) |
+| the `APP_URL` host | sign-in, dashboard, account and passkeys, **and** everything below |
+| `PRIMARY_DOMAIN` (defaults to the `APP_URL` host) | `/s/*` share pages, `/api/upload*` |
+| `SECONDARY_DOMAIN` (optional) | `/s/*` share pages, `/api/upload*` (folders can be switched to it) |
 | `i.<PRIMARY_DOMAIN>`, `i.<SECONDARY_DOMAIN>` | the uploaded files, static, straight from the uploads volume (`docker/nginx.conf`) |
 
-Only these domains (and the `APP_URL` host) are accepted in the `Host` header. Route the application hosts and the
-`i.*` hosts to the `web` container; wildcard certificates for `i.*` are the usual way.
+Sign-in is offered on the `APP_URL` host only. On the public domains (a separate primary domain, the secondary
+domain and the `i.*` hosts) everything except share links, the upload API, `/health` and the files answers 404.
+Only these hosts are accepted in the `Host` header. Route all of them to the `web` container; wildcard certificates
+for `i.*` are the usual way.
 
 ## Configuration
 
 | Variable | Default | |
 |---|---|---|
-| `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it. `APP_URL` must be the host the dashboard is served on: passkeys are bound to it |
-| `PRIMARY_DOMAIN` | | e.g. `example.com` |
+| `APP_URL`, `APP_KEY` | | Public URL and encryption key. **Do not lose the key**: share tokens and 2FA secrets are encrypted with it. Its host is the only one that offers sign-in, and passkeys are bound to it |
+| `PRIMARY_DOMAIN` | `APP_URL` host | public domain for share links and files, e.g. `example.com` |
 | `SECONDARY_DOMAIN` | | optional second domain |
 | `SESSION_DOMAIN` | `null` | set to the primary domain to share the session with subdomains |
 | `IMAGE_SCHEME` | `https` | scheme of the `i.*` URLs |

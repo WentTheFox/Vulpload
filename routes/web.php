@@ -10,30 +10,13 @@ use App\Http\Controllers\UploadFoldersController;
 use App\Http\Controllers\UploadsController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', [AppController::class, 'health']);
-Route::redirect('/', '/uploads');
+// ---- Public: answered on every domain (primary, secondary and the APP_URL host)
 
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
-    Route::get('/login/2fa', [LoginController::class, 'showChallenge'])->name('2fa.challenge');
-    Route::post('/login/2fa', [LoginController::class, 'verifyChallenge'])->middleware('throttle:login')->name('2fa.verify');
-    Route::get('/register', [RegisterController::class, 'show'])->name('register');
-    Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:login');
-    Route::get('/forgot-password', [PasswordResetController::class, 'showRequest'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:login')->name('password.email');
-    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:login')->name('password.update');
-});
-// Sensitive actions (adding or removing a passkey) ask for the password again; the name is what the
-// password.confirm middleware expects, which answers API requests with 423 until this has been called
-Route::post('/confirm-password', [AccountController::class, 'confirmPassword'])
-    ->middleware(['auth', 'throttle:login'])->name('password.confirm');
-Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
+Route::get('/health', [AppController::class, 'health']);
 
 // Folders shared through a secret link: whoever holds it can see and download the files. The page and the zip are
 // throttled tightly; the files themselves (thumbnails, the viewer's pictures and the many range requests of a video)
-// get a far higher allowance, since one gallery page alone loads dozens of them. Served on both domains.
+// get a far higher allowance, since one gallery page alone loads dozens of them.
 Route::group(['where' => ['token' => '[^/]+', 'uploadId' => '[^/]+']], function () {
     Route::get('/s/{token}', [PublicSharedFolderController::class, 'show'])->middleware('throttle:shared-page')->name('shared.show');
     Route::get('/s/{token}/zip', [PublicSharedFolderController::class, 'zip'])->middleware('throttle:shared-zip')->name('shared.zip');
@@ -44,31 +27,55 @@ Route::group(['where' => ['token' => '[^/]+', 'uploadId' => '[^/]+']], function 
     });
 });
 
-Route::middleware('auth')->group(function () {
-    // The Vue app; client-side routes all get the same shell
-    Route::get('/uploads', [AppController::class, 'shell'])->name('app');
-    Route::get('/account', [AppController::class, 'shell']);
+// ---- Accounts: the APP_URL host only (see EnsureAppHost). The public domains offer no sign-in or dashboard.
 
-    Route::middleware('throttle:mutations')->group(function () {
-        Route::get('/uploads/list', [UploadsController::class, 'list']);
-        Route::post('/uploads/upload', [UploadsController::class, 'upload']);
-        Route::post('/uploads/regen', [UploadsController::class, 'regen']);
-        Route::post('/uploads/wipe', [UploadsController::class, 'wipe']);
+Route::middleware('app.host')->group(function () {
+    Route::redirect('/', '/uploads');
 
-        Route::get('/uploads/folders', [UploadFoldersController::class, 'tree']);
-        Route::post('/uploads/folders', [UploadFoldersController::class, 'store']);
-        Route::put('/uploads/folders/{id}', [UploadFoldersController::class, 'update']);
-        Route::delete('/uploads/folders/{id}', [UploadFoldersController::class, 'destroy']);
-        Route::post('/uploads/folders/{id}/regen', [UploadFoldersController::class, 'regenKey']);
-        Route::post('/uploads/folders/{id}/share', [UploadFoldersController::class, 'share']);
-        Route::put('/uploads/folders/{id}/share/lang', [UploadFoldersController::class, 'shareLang']);
-        Route::delete('/uploads/folders/{id}/share', [UploadFoldersController::class, 'unshare']);
+    Route::middleware('guest')->group(function () {
+        Route::get('/login', [LoginController::class, 'show'])->name('login');
+        Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
+        Route::get('/login/2fa', [LoginController::class, 'showChallenge'])->name('2fa.challenge');
+        Route::post('/login/2fa', [LoginController::class, 'verifyChallenge'])->middleware('throttle:login')->name('2fa.verify');
+        Route::get('/register', [RegisterController::class, 'show'])->name('register');
+        Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:login');
+        Route::get('/forgot-password', [PasswordResetController::class, 'showRequest'])->name('password.request');
+        Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:login')->name('password.email');
+        Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+        Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:login')->name('password.update');
+    });
 
-        Route::get('/account/data', [AccountController::class, 'show']);
-        Route::put('/account/profile', [AccountController::class, 'profile']);
-        Route::put('/account/password', [AccountController::class, 'password']);
-        Route::post('/account/2fa/setup', [AccountController::class, 'twoFactorSetup']);
-        Route::post('/account/2fa/confirm', [AccountController::class, 'twoFactorConfirm']);
-        Route::post('/account/2fa/disable', [AccountController::class, 'twoFactorDisable']);
+    Route::middleware('auth')->group(function () {
+        // Sensitive actions (adding or removing a passkey) ask for the password again; the name is what the
+        // password.confirm middleware expects, which answers API requests with 423 until this has been called
+        Route::post('/confirm-password', [AccountController::class, 'confirmPassword'])->middleware('throttle:login')->name('password.confirm');
+        Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+        // The Vue app; client-side routes all get the same shell
+        Route::get('/uploads', [AppController::class, 'shell'])->name('app');
+        Route::get('/account', [AppController::class, 'shell']);
+
+        Route::middleware('throttle:mutations')->group(function () {
+            Route::get('/uploads/list', [UploadsController::class, 'list']);
+            Route::post('/uploads/upload', [UploadsController::class, 'upload']);
+            Route::post('/uploads/regen', [UploadsController::class, 'regen']);
+            Route::post('/uploads/wipe', [UploadsController::class, 'wipe']);
+
+            Route::get('/uploads/folders', [UploadFoldersController::class, 'tree']);
+            Route::post('/uploads/folders', [UploadFoldersController::class, 'store']);
+            Route::put('/uploads/folders/{id}', [UploadFoldersController::class, 'update']);
+            Route::delete('/uploads/folders/{id}', [UploadFoldersController::class, 'destroy']);
+            Route::post('/uploads/folders/{id}/regen', [UploadFoldersController::class, 'regenKey']);
+            Route::post('/uploads/folders/{id}/share', [UploadFoldersController::class, 'share']);
+            Route::put('/uploads/folders/{id}/share/lang', [UploadFoldersController::class, 'shareLang']);
+            Route::delete('/uploads/folders/{id}/share', [UploadFoldersController::class, 'unshare']);
+
+            Route::get('/account/data', [AccountController::class, 'show']);
+            Route::put('/account/profile', [AccountController::class, 'profile']);
+            Route::put('/account/password', [AccountController::class, 'password']);
+            Route::post('/account/2fa/setup', [AccountController::class, 'twoFactorSetup']);
+            Route::post('/account/2fa/confirm', [AccountController::class, 'twoFactorConfirm']);
+            Route::post('/account/2fa/disable', [AccountController::class, 'twoFactorDisable']);
+        });
     });
 });

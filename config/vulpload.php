@@ -1,7 +1,8 @@
 <?php
 
 return [
-    // Hosts files are served from: i.<domain>. Share pages and the upload API answer on both domains.
+    // Public domains: share pages, the upload API and files (i.<domain>) only. Sign-in and the dashboard exist on
+    // the APP_URL host alone; the primary domain defaults to that host.
     'primary_domain' => env('PRIMARY_DOMAIN'),
     'secondary_domain' => env('SECONDARY_DOMAIN'),
     'image_scheme' => env('IMAGE_SCHEME', 'https'),

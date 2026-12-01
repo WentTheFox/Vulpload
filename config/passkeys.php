@@ -1,6 +1,6 @@
 <?php
 
-// Passkeys are bound to the host of APP_URL, so APP_URL has to be the host the dashboard is served on.
+// Passkeys are bound to the host of APP_URL, the only host that offers sign-in.
 return [
     'relying_party_id' => parse_url((string) config('app.url'), PHP_URL_HOST),
 
@@ -14,7 +14,7 @@ return [
 
     'guard' => 'web',
 
-    'middleware' => ['web'],
+    'middleware' => ['web', 'app.host'],
 
     // Adding or removing a passkey needs a recent password confirmation (POST /confirm-password)
     'management_middleware' => ['password.confirm'],

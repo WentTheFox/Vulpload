@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasUuidKey;
 use App\Services\Domains;
 use App\Support\BlindIndex;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,7 +23,7 @@ use Illuminate\Support\Str;
  * @property bool $secondary_domain
  * @property string|null $share_token Secret of the share link, null while the folder isn't shared
  * @property string|null $share_token_index Blind index of the token, for lookups
- * @property \Carbon\CarbonInterface|null $share_expires_at Last day the share link works
+ * @property CarbonInterface|null $share_expires_at Last day the share link works
  * @property string $share_lang Language the public page opens in unless the link says otherwise
  */
 class UploadFolder extends Model
@@ -92,12 +93,12 @@ class UploadFolder extends Model
         }
 
         $path = '/s/'.$this->share_token;
-        $domain = $this->secondary_domain ? app(Domains::class)->secondary() : null;
+        $domain = app(Domains::class)->domain($this->secondary_domain);
         if (! $domain) {
             return url($path);
         }
 
-        // Same scheme as the current request, but on the secondary domain
+        // Same scheme as the current request, but on the folder's public domain
         return (request()->secure() ? 'https' : 'http').'://'.$domain.$path;
     }
 

@@ -5,9 +5,16 @@ namespace App\Services;
 /** The two domains Vulpload serves under, and the hosts derived from them. */
 class Domains
 {
+    /** Host of APP_URL: the only one that offers sign-in and the dashboard. */
+    public function appHost(): string
+    {
+        return strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+    }
+
+    /** The primary public domain; the APP_URL host unless PRIMARY_DOMAIN says otherwise. */
     public function primary(): ?string
     {
-        return config('vulpload.primary_domain') ?: null;
+        return config('vulpload.primary_domain') ?: ($this->appHost() ?: null);
     }
 
     public function secondary(): ?string
@@ -24,7 +31,7 @@ class Domains
     /** Base URL of the static file host (i.<domain>), without a trailing slash. */
     public function imageHost(bool $secondary): string
     {
-        $domain = $this->domain($secondary) ?? parse_url((string) config('app.url'), PHP_URL_HOST) ?? 'localhost';
+        $domain = $this->domain($secondary) ?? ($this->appHost() ?: 'localhost');
 
         return config('vulpload.image_scheme').'://i.'.$domain;
     }
@@ -45,9 +52,8 @@ class Domains
         foreach (array_filter([$this->primary(), $this->secondary()]) as $domain) {
             $patterns[] = '^(.+\.)?'.preg_quote($domain).'$';
         }
-        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
-        if ($appHost) {
-            $patterns[] = '^'.preg_quote($appHost).'$';
+        if ($this->appHost() !== '') {
+            $patterns[] = '^'.preg_quote($this->appHost()).'$';
         }
 
         return $patterns;
