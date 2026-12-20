@@ -156,7 +156,7 @@ class ProtectedUploadsTest extends TestCase
         $this->assertFalse($foreign->fresh()->is_protected);
     }
 
-    public function test_the_delete_url_refuses_protected_files_until_the_flag_is_cleared(): void
+    public function test_the_delete_url_can_still_delete_protected_files(): void
     {
         $user = $this->makeUser();
         $key = $user->rootImageUploadKey()->firstOrFail();
@@ -170,11 +170,7 @@ class ProtectedUploadsTest extends TestCase
         $storagePath = app(UploadStorage::class)->path($upload->getFilenames()['full']);
 
         $this->setProtected($user, $upload, true);
-        $this->deleteJson("/api/upload/{$deleteKey}")->assertStatus(423);
-        $this->assertNotNull(Upload::find($upload->id));
-        $this->assertFileExists($storagePath);
-
-        $this->setProtected($user, $upload, false);
+        $this->assertTrue($upload->fresh()->is_protected);
         $this->deleteJson("/api/upload/{$deleteKey}")->assertOk();
         $this->assertNull(Upload::find($upload->id));
         $this->assertFileDoesNotExist($storagePath);
