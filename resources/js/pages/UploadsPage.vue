@@ -42,6 +42,9 @@ const confirmRegenRoot = ref(false);
 
 const currentFolder = computed(() => folders.value.find((f) => f.id === folderId.value) ?? null);
 const selected = ref<Set<string>>(new Set());
+const selectedItems = computed(() => (listing.value?.uploads ?? []).filter((u) => selected.value.has(u.id)));
+const selectedProtectedCount = computed(() => selectedItems.value.filter((u) => u.is_protected).length);
+const selectedUnprotectedCount = computed(() => selectedItems.value.length - selectedProtectedCount.value);
 
 watchEffect(() => {
   const nav = t('nav-uploads');
@@ -265,21 +268,19 @@ function askDelete(items: UploadItem[]) {
 }
 
 function toggle(id: string) {
-  const upload = listing.value?.uploads.find((u) => u.id === id);
-  if (upload?.is_protected) return;
   const next = new Set(selected.value);
   if (next.has(id)) next.delete(id); else next.add(id);
   selected.value = next;
 }
 
-async function protectSelected() {
+async function setSelectedProtection(nextProtected: boolean) {
   const ids = [...selected.value];
   if (ids.length === 0) return;
   loadError.value = null;
   try {
-    await post('/uploads/protect', { ids, is_protected: true });
+    await post('/uploads/protect', { ids, is_protected: nextProtected });
     if (listing.value) {
-      listing.value.uploads = listing.value.uploads.map((u) => (selected.value.has(u.id) ? { ...u, is_protected: true } : u));
+      listing.value.uploads = listing.value.uploads.map((u) => (selected.value.has(u.id) ? { ...u, is_protected: nextProtected } : u));
     }
     selected.value = new Set();
   } catch (e) {
@@ -293,11 +294,6 @@ async function toggleProtect(upload: UploadItem) {
     const result = await put<{ upload: UploadItem }>(`/uploads/${upload.id}/protect`, { is_protected: !upload.is_protected });
     if (listing.value) {
       listing.value.uploads = listing.value.uploads.map((u) => (u.id === upload.id ? result.upload : u));
-    }
-    if (result.upload.is_protected && selected.value.has(upload.id)) {
-      const next = new Set(selected.value);
-      next.delete(upload.id);
-      selected.value = next;
     }
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -341,7 +337,7 @@ async function deleteFiles() {
 function onKeydown(e: KeyboardEvent) {
   if (/^a$/i.test(e.key) && e.ctrlKey && !e.shiftKey && !e.altKey && !(e.target instanceof HTMLInputElement)) {
     e.preventDefault();
-    selected.value = new Set((listing.value?.uploads ?? []).filter((u) => !u.is_protected).map((u) => u.id));
+    selected.value = new Set((listing.value?.uploads ?? []).map((u) => u.id));
   }
 }
 
@@ -426,11 +422,14 @@ onBeforeUnmount(() => {
 {{ t(label) }}
 </BButton>
       </BButtonGroup>
-      <BButton v-if="selected.size" size="sm" variant="danger" @click="askDelete((listing?.uploads ?? []).filter((u) => selected.has(u.id)))">
-        {{ t('delete-selected', { count: selected.size }) }}
+      <BButton v-if="selectedUnprotectedCount" size="sm" variant="danger" @click="askDelete(selectedItems)">
+        {{ t('delete-selected', { count: selectedUnprotectedCount }) }}
       </BButton>
-      <BButton v-if="selected.size" size="sm" variant="outline-warning" @click="protectSelected">
-        <Shield :size="14" class="me-1" aria-hidden="true" />{{ t('protect-selected', { count: selected.size }) }}
+      <BButton v-if="selectedUnprotectedCount" size="sm" variant="outline-warning" @click="setSelectedProtection(true)">
+        <Shield :size="14" class="me-1" aria-hidden="true" />{{ t('protect-selected', { count: selectedUnprotectedCount }) }}
+      </BButton>
+      <BButton v-if="selectedProtectedCount" size="sm" variant="outline-secondary" @click="setSelectedProtection(false)">
+        <ShieldCheck :size="14" class="me-1" aria-hidden="true" />{{ t('unprotect-selected', { count: selectedProtectedCount }) }}
       </BButton>
       <template v-if="selected.size && boot.domains.length">
         <BFormSelect v-model="moveTarget" size="sm" class="w-auto" :options="moveOptions" :aria-label="t('move-domain')" />

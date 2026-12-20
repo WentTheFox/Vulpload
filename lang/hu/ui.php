@@ -81,6 +81,7 @@ return [
     'no-uploads' => 'Itt még nincsenek fájlok.',
     'delete-selected' => ':count kijelölt törlése',
     'protect-selected' => 'Kijelölt :count védése',
+    'unprotect-selected' => 'Kijelölt :count védelmének feloldása',
     'delete-files-title' => ':count fájl törlése',
     'delete-files-text' => 'Biztosan véglegesen törölni szeretnéd ezeket a fájlokat?',
     'account-heading' => 'Fiók',

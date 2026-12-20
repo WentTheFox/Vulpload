@@ -159,10 +159,11 @@ describe('UploadsPage', () => {
     expect(wrapper.find('.upload-toolbar').text()).not.toContain('Protect 2 selected');
   });
 
-  it('keeps protected files out of selection and lets them be protected', async () => {
+  it('lets protected files be selected and toggled', async () => {
     setMessages({
       'folder-root': 'Root', 'no-uploads': 'Nothing here', protect: 'Protect from deletion',
       unprotect: 'Allow deletion', protected: 'Protected from deletion', delete: 'Delete',
+      'protect-selected': 'Protect :count selected', 'unprotect-selected': 'Unprotect :count selected',
     });
     const locked = { ...upload, id: 'u2', name: 'locked.png', is_protected: true };
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
@@ -179,14 +180,16 @@ describe('UploadsPage', () => {
     let tiles = wrapper.findAll('.upload-tile');
     expect(tiles[0].find('input[type="checkbox"]').attributes('disabled')).toBeUndefined();
     expect(tiles[1].classes()).toContain('protected');
-    expect(tiles[1].find('input[type="checkbox"]').attributes('disabled')).toBeDefined();
+    expect(tiles[1].find('input[type="checkbox"]').attributes('disabled')).toBeUndefined();
     expect(tiles[1].find('button[title="Protected from deletion"]').attributes('disabled')).toBeDefined();
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
     await flushPromises();
     tiles = wrapper.findAll('.upload-tile');
     expect(tiles[0].classes()).toContain('selected');
-    expect(tiles[1].classes()).not.toContain('selected');
+    expect(tiles[1].classes()).toContain('selected');
+    expect(wrapper.find('.upload-toolbar').text()).toContain('Protect 1 selected');
+    expect(wrapper.find('.upload-toolbar').text()).toContain('Unprotect 1 selected');
 
     await tiles[0].find('button[title="Protect from deletion"]').trigger('click');
     await flushPromises();
@@ -195,6 +198,32 @@ describe('UploadsPage', () => {
     }));
     tiles = wrapper.findAll('.upload-tile');
     expect(tiles[0].classes()).toContain('protected');
-    expect(tiles[0].classes()).not.toContain('selected');
+  });
+
+  it('unprotects the selected files in one bulk action', async () => {
+    setMessages({
+      'folder-root': 'Root', 'no-uploads': 'Nothing here', 'protect-selected': 'Protect :count selected',
+      'unprotect-selected': 'Unprotect :count selected',
+    });
+    const locked = { ...upload, id: 'u2', name: 'locked.png', is_protected: true };
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder] });
+      if (url === '/uploads/protect' && init?.method === 'POST') return respond({ status: true, updated: 1 });
+      return respond({ status: true, uploads: [upload, locked], total: 2, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+    await flushPromises();
+    await wrapper.findAll('.upload-toolbar button').find((b) => b.text().includes('Unprotect 1 selected'))!.trigger('click');
+    await flushPromises();
+
+    expect(fetchMock).toHaveBeenCalledWith('/uploads/protect', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ ids: ['u1', 'u2'], is_protected: false }),
+    }));
+    expect(wrapper.findAll('.upload-tile').every((t) => !t.classes().includes('protected'))).toBe(true);
+    expect(wrapper.find('.upload-toolbar').text()).not.toContain('Unprotect');
   });
 });

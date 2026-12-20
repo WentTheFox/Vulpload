@@ -29,7 +29,7 @@ function localTime(iso: string | null): string {
       :key="upload.id"
       class="upload-tile"
       :class="{ selected: selected.has(upload.id), 'not-selected': selected.size > 0 && !selected.has(upload.id), protected: upload.is_protected }"
-      @click.ctrl.prevent="!upload.is_protected && emit('toggle', upload.id)"
+      @click.ctrl.prevent="emit('toggle', upload.id)"
     >
       <img v-if="upload.preview_url" class="thumb" :src="upload.preview_url" :alt="upload.name" loading="lazy">
       <img v-else-if="!upload.is_video" class="thumb" :src="upload.url" :alt="upload.name" loading="lazy">
@@ -38,7 +38,7 @@ function localTime(iso: string | null): string {
       <div class="tile-actions">
         <input
           type="checkbox" class="form-check-input mt-1" :checked="selected.has(upload.id)"
-          :disabled="upload.is_protected" :title="upload.is_protected ? t('protected') : undefined"
+          :title="upload.is_protected ? t('protected') : undefined"
           :aria-label="t('select')" @change="emit('toggle', upload.id)"
         >
         <BButton size="sm" variant="light" :href="upload.url" target="_blank" rel="noopener" :title="t('open-file')"><ExternalLink :size="14" aria-hidden="true" /></BButton>
