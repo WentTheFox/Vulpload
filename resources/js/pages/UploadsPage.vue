@@ -21,10 +21,19 @@ const listing = ref<UploadListing | null>(null);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
 
-const initialFolder = new URLSearchParams(window.location.search).get('folder');
+const sortOptions = [
+  ['uploaded_at asc', 'sort-uploaded_at-asc'],
+  ['uploaded_at desc', 'sort-uploaded_at-desc'],
+  ['size asc', 'sort-size-asc'],
+  ['size desc', 'sort-size-desc'],
+] as const;
+
+const initialParams = new URLSearchParams(window.location.search);
+const initialFolder = initialParams.get('folder');
+const initialOrderby = initialParams.get('orderby');
 const folderId = ref<string | null>(initialFolder);
 const page = ref(1);
-const orderby = ref('uploaded_at desc');
+const orderby = ref<string>(sortOptions.some(([value]) => value === initialOrderby) ? initialOrderby! : 'uploaded_at desc');
 
 const rootKey = ref(props.boot.root_key ?? '');
 const keyRevealed = ref(false);
@@ -32,13 +41,6 @@ const confirmRegenRoot = ref(false);
 
 const currentFolder = computed(() => folders.value.find((f) => f.id === folderId.value) ?? null);
 const selected = ref<Set<string>>(new Set());
-
-const sortOptions = [
-  ['uploaded_at asc', 'sort-uploaded_at-asc'],
-  ['uploaded_at desc', 'sort-uploaded_at-desc'],
-  ['size asc', 'sort-size-asc'],
-  ['size desc', 'sort-size-desc'],
-] as const;
 
 async function loadFolders() {
   folders.value = (await get<{ folders: UploadFolder[] }>('/uploads/folders')).folders;
@@ -64,7 +66,8 @@ async function loadList() {
 function syncUrl() {
   const params = new URLSearchParams();
   if (folderId.value) params.set('folder', folderId.value);
-  window.history.replaceState(null, '', `/uploads${params.size ? `?${params}` : ''}`);
+  params.set('orderby', orderby.value);
+  window.history.replaceState(null, '', `/uploads?${params}`);
 }
 
 async function selectFolder(id: string | null) {
@@ -84,6 +87,7 @@ async function changePage(next: number) {
 async function changeOrder(value: string) {
   orderby.value = value;
   page.value = 1;
+  syncUrl();
   await loadList();
 }
 
@@ -311,6 +315,10 @@ onBeforeUnmount(() => {
     </BInputGroup>
     <p class="mb-4"><a :href="boot.api_docs_url" target="_blank" rel="noopener">{{ t('apidocs-link') }}</a></p>
 
+    <p>
+      <strong>{{ t('used-space') }}:</strong> {{ listing?.used_space }} / {{ listing?.quota }}
+    </p>
+
     <h3 class="h5">{{ t('folder-heading') }}</h3>
     <div class="row mb-4">
       <div class="col-lg-4 mb-3">
@@ -344,9 +352,6 @@ onBeforeUnmount(() => {
     <h3 class="h5">
       {{ t('list-heading') }} <BBadge variant="secondary">{{ listing?.total ?? 0 }}</BBadge>
     </h3>
-    <p>
-      <strong>{{ t('used-space') }}:</strong> {{ listing?.used_space }} / {{ listing?.quota }}
-    </p>
     <div class="upload-toolbar mb-3 d-flex align-items-center gap-2 flex-wrap">
       <strong>{{ t('sorting') }}:</strong>
       <BButtonGroup size="sm">

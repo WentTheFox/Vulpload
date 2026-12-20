@@ -18,6 +18,7 @@ export interface UploadFolder {
   disable_conversion: boolean;
   domain_id: string | null;
   upload_count: number;
+  upload_bytes: number;
   upload_key: string | null;
   upload_url: string | null;
   share_url: string | null;

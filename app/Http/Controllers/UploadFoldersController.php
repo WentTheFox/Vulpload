@@ -21,7 +21,8 @@ class UploadFoldersController extends Controller
         return Auth::user();
     }
 
-    private function folderJson(UploadFolder $folder): array
+    /** @param array{count: int, bytes: int}|null $stats Direct uploads in this folder, when already loaded for the whole tree. */
+    private function folderJson(UploadFolder $folder, ?array $stats = null): array
     {
         $key = $folder->uploadKey?->upload_key;
 
@@ -32,7 +33,8 @@ class UploadFoldersController extends Controller
             'disable_thumbnails' => $folder->disable_thumbnails,
             'disable_conversion' => $folder->disable_conversion,
             'domain_id' => $folder->domain_id,
-            'upload_count' => $folder->uploads()->count(),
+            'upload_count' => $stats ? $stats['count'] : $folder->uploads()->count(),
+            'upload_bytes' => $stats ? $stats['bytes'] : (int) $folder->uploads()->sum('size'),
             'upload_key' => $key,
             'upload_url' => $key ? route('uploads.uploadByKey', ['key' => $key]) : null,
             'share_url' => $folder->shareUrl(),
@@ -68,9 +70,22 @@ class UploadFoldersController extends Controller
 
     public function tree()
     {
-        $folders = $this->user()->uploadFolders()->with('uploadKey')->get();
+        $user = $this->user();
+        $folders = $user->uploadFolders()->with('uploadKey')->get();
 
-        return Response::done(['folders' => $folders->map(fn (UploadFolder $f) => $this->folderJson($f))->values()]);
+        // One grouped query instead of two per folder: count and size of the files directly in each folder
+        $stats = $user->uploads()->whereNotNull('folder_id')
+            ->selectRaw('folder_id, COUNT(*) as upload_count, COALESCE(SUM(size), 0) as upload_bytes')
+            ->groupBy('folder_id')->get()->keyBy('folder_id');
+
+        return Response::done(['folders' => $folders->map(function (UploadFolder $folder) use ($stats) {
+            $row = $stats->get($folder->id);
+
+            return $this->folderJson($folder, [
+                'count' => (int) ($row->upload_count ?? 0),
+                'bytes' => (int) ($row->upload_bytes ?? 0),
+            ]);
+        })->values()]);
     }
 
     public function store(Request $request)

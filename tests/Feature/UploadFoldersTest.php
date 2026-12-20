@@ -389,6 +389,31 @@ class UploadFoldersTest extends TestCase
         $this->getJson('/uploads/list?folder='.Str::uuid())->assertNotFound();
     }
 
+    public function test_folder_tree_reports_direct_uploads_and_size_for_each_folder()
+    {
+        $user = $this->makeUser();
+        $folder = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Root']);
+        $sub = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Sub', 'parent_id' => $folder->id]);
+        $empty = UploadFolder::create(['domain_id' => $this->uploadDomain()->id, 'user_id' => $user->id, 'name' => 'Empty']);
+        $makeUpload = fn (UploadFolder $target, int $size) => Upload::create([
+            'uploaded_by' => $user->id, 'folder_id' => $target->id, 'orig_filename' => 'a.png', 'filename' => Str::random(10),
+            'delete_key' => Str::random(24), 'extension' => 'png', 'mimetype' => 'image/png', 'size' => $size,
+            'additional_size' => 0, 'uploaded_at' => now(), 'domain_id' => $this->uploadDomain()->id,
+        ]);
+        $makeUpload($folder, 1000);
+        $makeUpload($folder, 2000);
+        $makeUpload($sub, 5000);
+
+        $folders = collect($this->actingAs($user)->getJson('/uploads/folders')->assertOk()->json('folders'))->keyBy('id');
+
+        $this->assertSame(2, $folders[$folder->id]['upload_count']);
+        $this->assertSame(3000, $folders[$folder->id]['upload_bytes']);
+        $this->assertSame(1, $folders[$sub->id]['upload_count']);
+        $this->assertSame(5000, $folders[$sub->id]['upload_bytes']);
+        $this->assertSame(0, $folders[$empty->id]['upload_count']);
+        $this->assertSame(0, $folders[$empty->id]['upload_bytes']);
+    }
+
     public function test_wipe_only_deletes_the_calling_users_files()
     {
         $userA = $this->makeUser('usera');

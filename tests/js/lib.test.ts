@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { setMessages, t } from '../../resources/js/lib/i18n';
-import { childrenByParent, subtree } from '../../resources/js/lib/folders';
+import { childrenByParent, subtree, subtreeTotals } from '../../resources/js/lib/folders';
+import { formatBytes } from '../../resources/js/lib/format';
 import { listUrl } from '../../resources/js/lib/upload-url';
 import type { UploadFolder } from '../../resources/js/lib/types';
 
 const folder = (id: string, parent_id: string | null, name = id): UploadFolder => ({
-  id, parent_id, name, disable_thumbnails: false, disable_conversion: false, domain_id: null, upload_count: 0,
+  id, parent_id, name, disable_thumbnails: false, disable_conversion: false, domain_id: null, upload_count: 0, upload_bytes: 0,
   upload_key: null, upload_url: null, share_url: null, share_expires_at: null, share_expired: false, share_lang: 'en',
 });
 
@@ -29,6 +30,24 @@ describe('folders', () => {
   it('finds the whole subtree', () => {
     expect(subtree(all, 'a').map((f) => f.id)).toEqual(['a', 'b', 'c']);
     expect(subtree(all, 'd').map((f) => f.id)).toEqual(['d']);
+  });
+
+  it('adds up the sizes and counts of every folder and its subfolders', () => {
+    const sized = all.map((f, i) => ({ ...f, upload_count: i + 1, upload_bytes: (i + 1) * 1024 }));
+    const totals = subtreeTotals(sized);
+    // a (1 kB, 1 file) -> b (2 kB, 2) -> c (3 kB, 3)
+    expect(totals.get('a')).toEqual({ count: 6, bytes: 6 * 1024 });
+    expect(totals.get('b')).toEqual({ count: 5, bytes: 5 * 1024 });
+    expect(totals.get('c')).toEqual({ count: 3, bytes: 3 * 1024 });
+    expect(totals.get('d')).toEqual({ count: 4, bytes: 4 * 1024 });
+  });
+});
+
+describe('formatBytes', () => {
+  it('formats sizes like the server', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1536)).toBe('1.5 kB');
+    expect(formatBytes(1024 * 1024 * 300)).toBe('300 MB');
   });
 });
 

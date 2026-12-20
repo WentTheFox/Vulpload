@@ -2,7 +2,7 @@
 import { House } from '@lucide/vue';
 import { computed } from 'vue';
 import type { UploadFolder } from '../lib/types';
-import { childrenByParent } from '../lib/folders';
+import { childrenByParent, subtreeTotals } from '../lib/folders';
 import { t } from '../lib/i18n';
 import FolderTreeNode from './FolderTreeNode.vue';
 
@@ -11,6 +11,7 @@ const emit = defineEmits<{ select: [id: string | null] }>();
 
 const children = computed(() => childrenByParent(props.folders));
 const roots = computed(() => children.value.get(null) ?? []);
+const totals = computed(() => subtreeTotals(props.folders));
 </script>
 
 <template>
@@ -32,6 +33,7 @@ const roots = computed(() => children.value.get(null) ?? []);
         :folder="folder"
         :depth="0"
         :children-by-parent="children"
+        :totals="totals"
         :selected-id="selectedId"
         @select="(id) => emit('select', id)"
       />

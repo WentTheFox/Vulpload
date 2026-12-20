@@ -13,7 +13,7 @@ const boot: BootData = {
 
 const folder = {
   id: 'f1', parent_id: null, name: 'Holiday', disable_thumbnails: false, disable_conversion: false, domain_id: null,
-  upload_count: 1, upload_key: 'fk', upload_url: 'http://x/api/upload/fk', share_url: null, share_expires_at: null, share_expired: false, share_lang: 'en',
+  upload_count: 1, upload_bytes: 1500, upload_key: 'fk', upload_url: 'http://x/api/upload/fk', share_url: null, share_expires_at: null, share_expired: false, share_lang: 'en',
 };
 const upload = {
   id: 'u1', name: 'cat.png', width: 10, height: 10, size: 1500, readable_size: '1.46 kB', readable_original_size: '1 kB',
@@ -33,7 +33,10 @@ describe('UploadsPage', () => {
       return respond({ status: true, uploads: [upload], total: 1, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
     }));
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/uploads');
+  });
 
   it('shows the folders, the files and the (hidden) root key', async () => {
     const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
@@ -55,6 +58,25 @@ describe('UploadsPage', () => {
     const urls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as string);
     expect(urls.some((u) => u.startsWith('/uploads/list') && u.includes('folder=f1'))).toBe(true);
     expect(wrapper.text()).toContain('folder-settings'); // the key itself, as no messages were loaded
+  });
+
+  it('restores and persists the sorting in the URL query params', async () => {
+    window.history.replaceState(null, '', '/uploads?orderby=size+asc');
+    const fetchMock = vi.fn((url: string) => {
+      if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder] });
+      return respond({ status: true, uploads: [upload], total: 1, page: 1, last_page: 1, orderby: 'size asc', used_space: '1 kB', quota: '500 MB' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+
+    const urls = fetchMock.mock.calls.map((c) => c[0] as string);
+    expect(urls.some((u) => u.startsWith('/uploads/list') && u.includes('orderby=size+asc'))).toBe(true);
+
+    await wrapper.findAll('.upload-toolbar button').find((b) => b.text().includes('sort-size-desc'))!.trigger('click');
+    await flushPromises();
+    expect(window.location.search).toBe('?orderby=size+desc');
+    expect(fetchMock.mock.calls.some(([url]) => (url as string).includes('orderby=size+desc'))).toBe(true);
   });
 
   it('keeps protected files out of selection and lets them be protected', async () => {

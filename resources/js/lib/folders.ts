@@ -24,3 +24,31 @@ export function subtree(folders: UploadFolder[], rootId: string): UploadFolder[]
   }
   return result;
 }
+
+export interface FolderTotals {
+  count: number;
+  bytes: number;
+}
+
+/** Files directly in each folder plus all of its subfolders, keyed by folder id. */
+export function subtreeTotals(folders: UploadFolder[]): Map<string, FolderTotals> {
+  const children = childrenByParent(folders);
+  const totals = new Map<string, FolderTotals>();
+
+  const visit = (folder: UploadFolder): FolderTotals => {
+    const cached = totals.get(folder.id);
+    if (cached) return cached;
+
+    const total = { count: folder.upload_count, bytes: folder.upload_bytes };
+    for (const child of children.get(folder.id) ?? []) {
+      const childTotals = visit(child);
+      total.count += childTotals.count;
+      total.bytes += childTotals.bytes;
+    }
+    totals.set(folder.id, total);
+    return total;
+  };
+
+  folders.forEach((folder) => visit(folder));
+  return totals;
+}
