@@ -179,6 +179,9 @@ class UploadFoldersController extends Controller
         }
 
         $subtreeIds = $folder->descendantIdsIncludingSelf($user->uploadFolders()->get());
+        if (Upload::whereIn('folder_id', $subtreeIds)->where('is_protected', true)->exists()) {
+            return Response::fail(__('uploads.folder-protected'));
+        }
 
         DB::transaction(function () use ($user, $subtreeIds, $folder) {
             foreach ($user->uploads()->whereIn('folder_id', $subtreeIds)->get() as $upload) {

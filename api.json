@@ -364,6 +364,25 @@
                             }
                         }
                     },
+                    "423": {
+                        "description": "The file is protected from deletion. Clear its protection in the uploads page before deleting it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "This file is protected and cannot be deleted until its protection is cleared."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "No file found for this delete key (already deleted, or the key is invalid).",
                         "content": {

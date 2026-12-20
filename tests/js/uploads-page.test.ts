@@ -17,7 +17,8 @@ const folder = {
 };
 const upload = {
   id: 'u1', name: 'cat.png', width: 10, height: 10, size: 1500, readable_size: '1.46 kB', readable_original_size: '1 kB',
-  readable_additional_size: '0.5 kB', uploaded_at: '2026-01-01T00:00:00+00:00', is_video: false, url: 'https://i.example.test/a.png', preview_url: 'https://i.example.test/ap.png',
+  readable_additional_size: '0.5 kB', uploaded_at: '2026-01-01T00:00:00+00:00', is_video: false, domain_id: null, domain_locked: false,
+  is_protected: false, url: 'https://i.example.test/a.png', preview_url: 'https://i.example.test/ap.png',
 };
 
 function respond(body: unknown) {
@@ -54,5 +55,44 @@ describe('UploadsPage', () => {
     const urls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as string);
     expect(urls.some((u) => u.startsWith('/uploads/list') && u.includes('folder=f1'))).toBe(true);
     expect(wrapper.text()).toContain('folder-settings'); // the key itself, as no messages were loaded
+  });
+
+  it('keeps protected files out of selection and lets them be protected', async () => {
+    setMessages({
+      'folder-root': 'Root', 'no-uploads': 'Nothing here', protect: 'Protect from deletion',
+      unprotect: 'Allow deletion', protected: 'Protected from deletion', delete: 'Delete',
+    });
+    const locked = { ...upload, id: 'u2', name: 'locked.png', is_protected: true };
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder] });
+      if (url === '/uploads/u1/protect' && init?.method === 'PUT') {
+        return respond({ status: true, upload: { ...upload, is_protected: true } });
+      }
+      return respond({ status: true, uploads: [upload, locked], total: 2, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+
+    let tiles = wrapper.findAll('.upload-tile');
+    expect(tiles[0].find('input[type="checkbox"]').attributes('disabled')).toBeUndefined();
+    expect(tiles[1].classes()).toContain('protected');
+    expect(tiles[1].find('input[type="checkbox"]').attributes('disabled')).toBeDefined();
+    expect(tiles[1].find('button[title="Protected from deletion"]').attributes('disabled')).toBeDefined();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+    await flushPromises();
+    tiles = wrapper.findAll('.upload-tile');
+    expect(tiles[0].classes()).toContain('selected');
+    expect(tiles[1].classes()).not.toContain('selected');
+
+    await tiles[0].find('button[title="Protect from deletion"]').trigger('click');
+    await flushPromises();
+    expect(fetchMock).toHaveBeenCalledWith('/uploads/u1/protect', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ is_protected: true }),
+    }));
+    tiles = wrapper.findAll('.upload-tile');
+    expect(tiles[0].classes()).toContain('protected');
+    expect(tiles[0].classes()).not.toContain('selected');
   });
 });

@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
  * @property int|null $width
  * @property int|null $height
  * @property string|null $domain_id Custom domain the file is served from; null = the default domain
+ * @property bool $is_protected Protected files cannot be deleted until their protection is cleared
  */
 class Upload extends Model
 {
@@ -37,11 +38,21 @@ class Upload extends Model
 
     protected $fillable = [
         'uploaded_by', 'folder_id', 'orig_filename', 'filename', 'delete_key', 'extension', 'mimetype',
-        'size', 'additional_size', 'uploaded_at', 'width', 'height', 'domain_id',
+        'size', 'additional_size', 'uploaded_at', 'width', 'height', 'domain_id', 'is_protected',
+    ];
+
+    protected $attributes = [
+        'is_protected' => false,
     ];
 
     protected static function booted(): void
     {
+        // Protected uploads must never be deleted by any code path, even one added later
+        static::deleting(function (Upload $upload) {
+            if ($upload->is_protected) {
+                throw new \RuntimeException('Protected uploads cannot be deleted.');
+            }
+        });
         // Every way an upload is deleted (dashboard, delete key, folder) goes through here, so one hook covers them all
         static::deleted(fn (Upload $upload) => app(CdnPurge::class)->forget($upload));
     }
@@ -52,6 +63,7 @@ class Upload extends Model
             'uploaded_at' => 'datetime',
             'size' => 'int',
             'additional_size' => 'int',
+            'is_protected' => 'bool',
         ];
     }
 

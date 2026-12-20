@@ -70,6 +70,7 @@ class UploadsController extends Controller
             // The domain it is served from, and whether its folder decides that (so it cannot be moved on its own)
             'domain_id' => $domains->usableId($upload->effectiveDomainId()),
             'domain_locked' => $upload->isDomainLocked(),
+            'is_protected' => $upload->is_protected,
             'url' => "$host/{$names['full']}",
             'preview_url' => $upload->hasPreviewFile() ? "$host/{$names['preview']}" : null,
         ];
@@ -191,7 +192,24 @@ class UploadsController extends Controller
         return Response::done($this->listing($request, $user) + ['moved' => $movable->count(), 'skipped' => $uploads->count() - $movable->count()]);
     }
 
-    /** Deletes the signed-in user's own files among the given ids; other people's ids are ignored like unknown ones. */
+    /** Protects one of the signed-in user's files from deletion, or clears its protection. */
+    public function protect(Request $request, string $id)
+    {
+        $data = $request->validate([
+            'is_protected' => 'bail|required|boolean',
+        ]);
+        $upload = $this->user()->uploads()->where('id', $id)->first();
+        if ($upload === null) {
+            return Response::fail(__('uploads.file-not-found'), code: 404);
+        }
+
+        $upload->is_protected = (bool) $data['is_protected'];
+        $upload->save();
+
+        return Response::done(['upload' => $this->uploadJson($upload)]);
+    }
+
+    /** Deletes the signed-in user's own files among the given ids; other people's ids and protected files are ignored. */
     public function wipe(Request $request)
     {
         $request->validate([
@@ -205,11 +223,15 @@ class UploadsController extends Controller
             return Response::fail(__('uploads.wipe-notfound'), code: 404);
         }
 
-        foreach ($uploads as $upload) {
+        $deletable = $uploads->reject(fn (Upload $upload) => $upload->is_protected);
+        if ($deletable->isEmpty()) {
+            return Response::fail(__('uploads.files-protected'));
+        }
+        foreach ($deletable as $upload) {
             $upload->deleteFiles();
             $upload->delete();
         }
 
-        return Response::done($this->listing($request, $user));
+        return Response::done($this->listing($request, $user) + ['skipped' => $uploads->count() - $deletable->count()]);
     }
 }

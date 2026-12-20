@@ -208,14 +208,35 @@ const pendingDelete = ref<UploadItem[]>([]);
 const confirmDelete = ref(false);
 
 function askDelete(items: UploadItem[]) {
-  pendingDelete.value = items;
+  const deletable = items.filter((u) => !u.is_protected);
+  if (deletable.length === 0) return;
+  pendingDelete.value = deletable;
   confirmDelete.value = true;
 }
 
 function toggle(id: string) {
+  const upload = listing.value?.uploads.find((u) => u.id === id);
+  if (upload?.is_protected) return;
   const next = new Set(selected.value);
   if (next.has(id)) next.delete(id); else next.add(id);
   selected.value = next;
+}
+
+async function toggleProtect(upload: UploadItem) {
+  loadError.value = null;
+  try {
+    const result = await put<{ upload: UploadItem }>(`/uploads/${upload.id}/protect`, { is_protected: !upload.is_protected });
+    if (listing.value) {
+      listing.value.uploads = listing.value.uploads.map((u) => (u.id === upload.id ? result.upload : u));
+    }
+    if (result.upload.is_protected && selected.value.has(upload.id)) {
+      const next = new Set(selected.value);
+      next.delete(upload.id);
+      selected.value = next;
+    }
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
 }
 
 // ---- moving files to another domain
@@ -255,7 +276,7 @@ async function deleteFiles() {
 function onKeydown(e: KeyboardEvent) {
   if (/^a$/i.test(e.key) && e.ctrlKey && !e.shiftKey && !e.altKey && !(e.target instanceof HTMLInputElement)) {
     e.preventDefault();
-    selected.value = new Set((listing.value?.uploads ?? []).map((u) => u.id));
+    selected.value = new Set((listing.value?.uploads ?? []).filter((u) => !u.is_protected).map((u) => u.id));
   }
 }
 
@@ -347,7 +368,7 @@ onBeforeUnmount(() => {
     <BAlert :model-value="moveNotice !== null" variant="success" dismissible @close="moveNotice = null">{{ moveNotice }}</BAlert>
 
     <div :style="{ opacity: loading ? 0.5 : 1 }">
-      <UploadGrid v-if="listing && listing.uploads.length" :uploads="listing.uploads" :selected="selected" @toggle="toggle" @delete="(u) => askDelete([u])" />
+      <UploadGrid v-if="listing && listing.uploads.length" :uploads="listing.uploads" :selected="selected" @toggle="toggle" @delete="(u) => askDelete([u])" @protect="toggleProtect" />
       <BAlert v-else-if="listing" :model-value="true" variant="info">{{ t('no-uploads') }}</BAlert>
     </div>
     <BPagination

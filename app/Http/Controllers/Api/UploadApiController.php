@@ -105,11 +105,15 @@ class UploadApiController extends Controller
     #[PathParameter('deleteKey', 'The delete_url secret returned when the file was uploaded.', type: 'string')]
     #[ApiResponse(status: 200, description: 'The file was permanently deleted.')]
     #[ApiResponse(status: 404, description: 'No file found for this delete key (already deleted, or the key is invalid).')]
+    #[ApiResponse(status: 423, description: 'The file is protected from deletion. Clear its protection in the uploads page before deleting it.')]
     public function deleteByKey(string $deleteKey): JsonResponse
     {
         $upload = Upload::where('delete_key', $deleteKey)->first();
         if ($upload === null) {
             abort(404);
+        }
+        if ($upload->is_protected) {
+            return response()->json(['message' => 'This file is protected and cannot be deleted until its protection is cleared.'], 423);
         }
 
         $upload->deleteFiles();

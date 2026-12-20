@@ -39,6 +39,7 @@ export interface UploadItem {
   is_video: boolean;
   domain_id: string | null;
   domain_locked: boolean;
+  is_protected: boolean;
   url: string;
   preview_url: string | null;
 }
