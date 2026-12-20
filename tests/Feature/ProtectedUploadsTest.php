@@ -184,6 +184,47 @@ class ProtectedUploadsTest extends TestCase
         $this->assertFileDoesNotExist($storagePath);
     }
 
+    public function test_emptying_a_folder_deletes_its_unprotected_files_and_keeps_folders(): void
+    {
+        $user = $this->makeUser();
+        $root = $this->folder($user, 'Root');
+        $sub = $this->folder($user, 'Sub', $root);
+        $sibling = $this->folder($user, 'Sibling');
+        $protected = $this->upload($user, $sub);
+        $top = $this->upload($user, $root);
+        $nested = $this->upload($user, $sub);
+        $elsewhere = $this->upload($user, $sibling);
+        $this->setProtected($user, $protected, true);
+        $protectedPath = app(UploadStorage::class)->path($protected->getFilenames()['full']);
+
+        $this->actingAs($user)->deleteJson("/uploads/folders/{$root->id}/files")
+            ->assertOk()
+            ->assertJson(['deleted' => 2, 'skipped' => 1]);
+        $this->assertNotNull(UploadFolder::find($root->id));
+        $this->assertNotNull(UploadFolder::find($sub->id));
+        $this->assertNotNull(Upload::find($protected->id));
+        $this->assertFileExists($protectedPath);
+        $this->assertNull(Upload::find($top->id));
+        $this->assertNull(Upload::find($nested->id));
+        $this->assertNotNull(Upload::find($elsewhere->id));
+
+        // With only protected files left, emptying is refused
+        $this->actingAs($user)->deleteJson("/uploads/folders/{$root->id}/files")
+            ->assertStatus(422)
+            ->assertJson(['status' => false]);
+        $this->assertNotNull(Upload::find($protected->id));
+
+        $this->setProtected($user, $protected, false);
+        $this->actingAs($user)->deleteJson("/uploads/folders/{$root->id}/files")
+            ->assertOk()
+            ->assertJson(['deleted' => 1, 'skipped' => 0]);
+        $this->assertNull(Upload::find($protected->id));
+        $this->assertFileDoesNotExist($protectedPath);
+        $this->assertNotNull(Upload::find($elsewhere->id));
+        $this->assertNotNull(UploadFolder::find($root->id));
+        $this->assertNotNull(UploadFolder::find($sub->id));
+    }
+
     public function test_the_model_refuses_to_delete_a_protected_upload(): void
     {
         $user = $this->makeUser();

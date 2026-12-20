@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Shield, Trash2, Upload } from '@lucide/vue';
+import { Eraser, Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Shield, Trash2, Upload } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BFormSelect, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder, UploadItem, UploadListing } from '../lib/types';
@@ -74,6 +74,7 @@ async function selectFolder(id: string | null) {
   folderId.value = id;
   page.value = 1;
   selected.value = new Set();
+  folderNotice.value = null;
   syncUrl();
   await loadList();
 }
@@ -96,6 +97,9 @@ const nameModal = ref<{ mode: 'create' | 'rename' } | null>(null);
 const nameModalOpen = computed({ get: () => nameModal.value !== null, set: (v: boolean) => { if (!v) nameModal.value = null; } });
 const nameError = ref<string | null>(null);
 const confirmDeleteFolder = ref(false);
+const confirmEmptyFolder = ref(false);
+const folderNotice = ref<string | null>(null);
+const folderNoticeVariant = ref<'success' | 'warning'>('success');
 
 function openNameModal(mode: 'create' | 'rename') {
   nameError.value = null;
@@ -137,6 +141,24 @@ async function deleteFolder() {
     const parent = currentFolder.value.parent_id;
     await loadFolders();
     await selectFolder(parent);
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+
+async function emptyFolder() {
+  if (!currentFolder.value) return;
+  loadError.value = null;
+  folderNotice.value = null;
+  try {
+    const result = await del<{ deleted: number; skipped: number }>(`/uploads/folders/${currentFolder.value.id}/files`);
+    selected.value = new Set();
+    page.value = 1;
+    folderNoticeVariant.value = result.skipped ? 'warning' : 'success';
+    folderNotice.value = result.skipped
+      ? t('folder-emptied-some', { deleted: result.deleted, skipped: result.skipped })
+      : t('folder-emptied', { count: result.deleted });
+    await Promise.all([loadFolders(), loadList()]);
   } catch (e) {
     loadError.value = (e as Error).message;
   }
@@ -345,9 +367,11 @@ onBeforeUnmount(() => {
           <template v-if="currentFolder">
             <strong>{{ currentFolder.name }}</strong>
             <BButton size="sm" variant="secondary" @click="openNameModal('rename')"><Pencil :size="14" class="me-1" aria-hidden="true" />{{ t('folder-rename') }}</BButton>
+            <BButton size="sm" variant="outline-danger" :disabled="deleteSummary.files === 0" @click="confirmEmptyFolder = true"><Eraser :size="14" class="me-1" aria-hidden="true" />{{ t('folder-empty-action') }}</BButton>
             <BButton size="sm" variant="danger" @click="confirmDeleteFolder = true"><Trash2 :size="14" class="me-1" aria-hidden="true" />{{ t('folder-delete') }}</BButton>
           </template>
         </div>
+        <BAlert :model-value="folderNotice !== null" :variant="folderNoticeVariant" dismissible @close="folderNotice = null">{{ folderNotice }}</BAlert>
         <FolderPanel v-if="currentFolder" :key="currentFolder.id" :folder="currentFolder" :boot="boot" @updated="replaceFolder" />
       </div>
     </div>
@@ -412,6 +436,9 @@ onBeforeUnmount(() => {
     </ConfirmModal>
     <ConfirmModal v-model="confirmDeleteFolder" :title="t('folder-delete-dialog-title', { name: currentFolder?.name ?? '' })" @ok="deleteFolder">
       <p>{{ t('folder-delete-dialog-text', { files: deleteSummary.files, folders: deleteSummary.folders }) }}</p>
+    </ConfirmModal>
+    <ConfirmModal v-model="confirmEmptyFolder" :title="t('folder-empty-dialog-title', { name: currentFolder?.name ?? '' })" @ok="emptyFolder">
+      <p>{{ t('folder-empty-dialog-text', { files: deleteSummary.files }) }}</p>
     </ConfirmModal>
     <ConfirmModal v-model="confirmDelete" :title="t('delete-files-title', { count: pendingDelete.length })" @ok="deleteFiles">
       <p>{{ t('delete-files-text', { count: pendingDelete.length }) }}</p>

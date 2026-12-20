@@ -210,6 +210,35 @@ class UploadFoldersController extends Controller
         return Response::done();
     }
 
+    /** Deletes every unprotected upload in this folder and its subfolders, keeping the folders and protected files. */
+    public function emptyFolder(string $id)
+    {
+        $user = $this->user();
+        $folder = $this->findOwned($id);
+        if ($folder === null) {
+            return Response::fail(__('uploads.folder-not-found'), code: 404);
+        }
+
+        $subtreeIds = $folder->descendantIdsIncludingSelf($user->uploadFolders()->get());
+        $uploads = Upload::whereIn('folder_id', $subtreeIds)->get();
+        $deletable = $uploads->reject(fn (Upload $upload) => $upload->is_protected);
+        if ($uploads->isNotEmpty() && $deletable->isEmpty()) {
+            return Response::fail(__('uploads.files-protected'));
+        }
+
+        DB::transaction(function () use ($deletable) {
+            foreach ($deletable as $upload) {
+                $upload->deleteFiles();
+                $upload->delete();
+            }
+        });
+
+        return Response::done([
+            'deleted' => $deletable->count(),
+            'skipped' => $uploads->count() - $deletable->count(),
+        ]);
+    }
+
     public function regenKey(string $id)
     {
         $folder = $this->findOwned($id);
