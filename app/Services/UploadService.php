@@ -76,6 +76,7 @@ class UploadService
         $upload->mimetype = $file->getMimeType() ?? 'application/octet-stream';
         $upload->uploaded_at = now();
         $upload->domain_id = $domainId;
+        $upload->is_protected = $folder?->protect_uploads ?? false;
         if ($isVideo) {
             $upload->width = $upload->height = null;
         } else {

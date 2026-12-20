@@ -43,7 +43,7 @@ async function setDomain(domainId: string | null) {
   if (folder) emit('updated', folder);
 }
 
-async function setting(flag: 'disable_thumbnails' | 'disable_conversion', value: boolean) {
+async function setting(flag: 'disable_thumbnails' | 'disable_conversion' | 'protect_uploads', value: boolean) {
   const folder = await run(() => put<UploadFolder>(`/uploads/folders/${props.folder.id}`, { [flag]: value }));
   if (folder) emit('updated', folder);
 }
@@ -79,6 +79,9 @@ async function shareLang(lang: string) {
     </BFormCheckbox>
     <BFormCheckbox :model-value="folder.disable_conversion" @update:model-value="(v) => setting('disable_conversion', v === true)">
       {{ t('folder-settings-conversion') }}
+    </BFormCheckbox>
+    <BFormCheckbox :model-value="folder.protect_uploads" @update:model-value="(v) => setting('protect_uploads', v === true)">
+      {{ t('folder-settings-protect') }}
     </BFormCheckbox>
     <BFormGroup v-if="boot.domains.length" :label="t('folder-settings-domain')" label-for="folder-domain" class="mt-2">
       <BFormSelect id="folder-domain" :model-value="folder.domain_id ?? ''" :options="domainOptions" class="w-auto" @update:model-value="(v) => setDomain(v === '' ? null : String(v))" />

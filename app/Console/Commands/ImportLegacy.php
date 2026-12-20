@@ -94,6 +94,7 @@ class ImportLegacy extends Command
                     'name' => $folder->name,
                     'disable_thumbnails' => (bool) $folder->disable_thumbnails,
                     'disable_conversion' => (bool) $folder->disable_conversion,
+                    'protect_uploads' => (bool) ($folder->protect_uploads ?? false),
                     'domain_id' => $domainFor((bool) $folder->secondary_domain),
                     'share_token' => $token ? Crypt::encryptString($token) : null,
                     'share_token_index' => BlindIndex::make($token),

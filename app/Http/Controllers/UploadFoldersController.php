@@ -32,6 +32,7 @@ class UploadFoldersController extends Controller
             'name' => $folder->name,
             'disable_thumbnails' => $folder->disable_thumbnails,
             'disable_conversion' => $folder->disable_conversion,
+            'protect_uploads' => $folder->protect_uploads,
             'domain_id' => $folder->domain_id,
             'upload_count' => $stats ? $stats['count'] : $folder->uploads()->count(),
             'upload_bytes' => $stats ? $stats['bytes'] : (int) $folder->uploads()->sum('size'),
@@ -139,6 +140,7 @@ class UploadFoldersController extends Controller
             'name' => 'bail|sometimes|required|string|max:255',
             'disable_thumbnails' => 'bail|sometimes|boolean',
             'disable_conversion' => 'bail|sometimes|boolean',
+            'protect_uploads' => 'bail|sometimes|boolean',
             'domain_id' => 'bail|sometimes|nullable|uuid',
         ]);
 
@@ -156,7 +158,7 @@ class UploadFoldersController extends Controller
             $folder->domain_id = $domainId;
         }
         $moved = $folder->isDirty('domain_id') ? $this->effectiveDomains($folder) : null;
-        foreach (['disable_thumbnails', 'disable_conversion'] as $flag) {
+        foreach (['disable_thumbnails', 'disable_conversion', 'protect_uploads'] as $flag) {
             if (array_key_exists($flag, $validated)) {
                 $folder->$flag = $validated[$flag];
             }
@@ -208,6 +210,25 @@ class UploadFoldersController extends Controller
         });
 
         return Response::done();
+    }
+
+    /** Protects every upload in this folder and its subfolders. */
+    public function protectFolder(string $id)
+    {
+        $user = $this->user();
+        $folder = $this->findOwned($id);
+        if ($folder === null) {
+            return Response::fail(__('uploads.folder-not-found'), code: 404);
+        }
+
+        $subtreeIds = $folder->descendantIdsIncludingSelf($user->uploadFolders()->get());
+        $query = Upload::whereIn('folder_id', $subtreeIds);
+        $count = (clone $query)->count();
+        if ($count > 0) {
+            $query->where('is_protected', false)->update(['is_protected' => true]);
+        }
+
+        return Response::done(['protected' => $count]);
     }
 
     /** Deletes every unprotected upload in this folder and its subfolders, keeping the folders and protected files. */

@@ -12,7 +12,7 @@ const boot: BootData = {
 };
 
 const folder = {
-  id: 'f1', parent_id: null, name: 'Holiday', disable_thumbnails: false, disable_conversion: false, domain_id: null,
+  id: 'f1', parent_id: null, name: 'Holiday', disable_thumbnails: false, disable_conversion: false, protect_uploads: false, domain_id: null,
   upload_count: 1, upload_bytes: 1500, upload_key: 'fk', upload_url: 'http://x/api/upload/fk', share_url: null, share_expires_at: null, share_expired: false, share_lang: 'en',
 };
 const upload = {
@@ -77,6 +77,29 @@ describe('UploadsPage', () => {
     await flushPromises();
     expect(window.location.search).toBe('?orderby=size+desc');
     expect(fetchMock.mock.calls.some(([url]) => (url as string).includes('orderby=size+desc'))).toBe(true);
+  });
+
+  it('protects every file in the selected folder', async () => {
+    setMessages({
+      'folder-root': 'Root', 'no-uploads': 'Nothing here', 'folder-protect-all': 'Protect all',
+      'folder-protected-all': 'Protected :count file(s).',
+    });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/uploads/folders/f1/protect' && init?.method === 'POST') return respond({ status: true, protected: 1 });
+      if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder] });
+      return respond({ status: true, uploads: [upload], total: 1, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+
+    await wrapper.findAll('.folder-tree a').find((a) => a.text().includes('Holiday'))!.trigger('click');
+    await flushPromises();
+    await wrapper.findAll('button').find((b) => b.text().includes('Protect all'))!.trigger('click');
+    await flushPromises();
+
+    expect(fetchMock).toHaveBeenCalledWith('/uploads/folders/f1/protect', expect.objectContaining({ method: 'POST' }));
+    expect(wrapper.text()).toContain('Protected 1 file(s).');
   });
 
   it('protects the selected files in one bulk action', async () => {

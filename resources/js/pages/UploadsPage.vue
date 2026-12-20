@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eraser, Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Shield, Trash2, Upload } from '@lucide/vue';
+import { Eraser, Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Shield, ShieldCheck, Trash2, Upload } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BFormSelect, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder, UploadItem, UploadListing } from '../lib/types';
@@ -141,6 +141,21 @@ async function deleteFolder() {
     const parent = currentFolder.value.parent_id;
     await loadFolders();
     await selectFolder(parent);
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+
+async function protectFolder() {
+  if (!currentFolder.value) return;
+  loadError.value = null;
+  folderNotice.value = null;
+  try {
+    const result = await post<{ protected: number }>(`/uploads/folders/${currentFolder.value.id}/protect`);
+    selected.value = new Set();
+    folderNoticeVariant.value = 'success';
+    folderNotice.value = t('folder-protected-all', { count: result.protected });
+    await Promise.all([loadFolders(), loadList()]);
   } catch (e) {
     loadError.value = (e as Error).message;
   }
@@ -360,16 +375,17 @@ onBeforeUnmount(() => {
     <div class="row mb-4">
       <div class="col-lg-4 mb-3">
         <FolderTree :folders="folders" :selected-id="folderId" @select="selectFolder" />
+        <div class="d-grid mt-2">
+          <BButton size="sm" variant="success" @click="openNameModal('create')"><FolderPlus :size="14" class="me-1" aria-hidden="true" />{{ t('folder-create') }}</BButton>
+        </div>
       </div>
       <div class="col-lg-8">
-        <div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
-          <BButton size="sm" variant="success" @click="openNameModal('create')"><FolderPlus :size="14" class="me-1" aria-hidden="true" />{{ t('folder-create') }}</BButton>
-          <template v-if="currentFolder">
-            <strong>{{ currentFolder.name }}</strong>
-            <BButton size="sm" variant="secondary" @click="openNameModal('rename')"><Pencil :size="14" class="me-1" aria-hidden="true" />{{ t('folder-rename') }}</BButton>
-            <BButton size="sm" variant="outline-danger" :disabled="deleteSummary.files === 0" @click="confirmEmptyFolder = true"><Eraser :size="14" class="me-1" aria-hidden="true" />{{ t('folder-empty-action') }}</BButton>
-            <BButton size="sm" variant="danger" @click="confirmDeleteFolder = true"><Trash2 :size="14" class="me-1" aria-hidden="true" />{{ t('folder-delete') }}</BButton>
-          </template>
+        <div v-if="currentFolder" class="mb-3 d-flex align-items-center gap-2 flex-wrap">
+          <strong>{{ currentFolder.name }}</strong>
+          <BButton size="sm" variant="secondary" @click="openNameModal('rename')"><Pencil :size="14" class="me-1" aria-hidden="true" />{{ t('folder-rename') }}</BButton>
+          <BButton size="sm" variant="outline-warning" :disabled="deleteSummary.files === 0" @click="protectFolder"><ShieldCheck :size="14" class="me-1" aria-hidden="true" />{{ t('folder-protect-all') }}</BButton>
+          <BButton size="sm" variant="outline-danger" :disabled="deleteSummary.files === 0" @click="confirmEmptyFolder = true"><Eraser :size="14" class="me-1" aria-hidden="true" />{{ t('folder-empty-action') }}</BButton>
+          <BButton size="sm" variant="danger" @click="confirmDeleteFolder = true"><Trash2 :size="14" class="me-1" aria-hidden="true" />{{ t('folder-delete') }}</BButton>
         </div>
         <BAlert :model-value="folderNotice !== null" :variant="folderNoticeVariant" dismissible @close="folderNotice = null">{{ folderNotice }}</BAlert>
         <FolderPanel v-if="currentFolder" :key="currentFolder.id" :folder="currentFolder" :boot="boot" @updated="replaceFolder" />

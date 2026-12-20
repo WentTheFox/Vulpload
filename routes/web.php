@@ -76,6 +76,7 @@ Route::middleware('app.host')->group(function () {
             Route::put('/uploads/folders/{id}', [UploadFoldersController::class, 'update']);
             Route::delete('/uploads/folders/{id}', [UploadFoldersController::class, 'destroy']);
             Route::delete('/uploads/folders/{id}/files', [UploadFoldersController::class, 'emptyFolder']);
+            Route::post('/uploads/folders/{id}/protect', [UploadFoldersController::class, 'protectFolder']);
             Route::post('/uploads/folders/{id}/regen', [UploadFoldersController::class, 'regenKey']);
             Route::post('/uploads/folders/{id}/share', [UploadFoldersController::class, 'share']);
             Route::put('/uploads/folders/{id}/share/lang', [UploadFoldersController::class, 'shareLang']);

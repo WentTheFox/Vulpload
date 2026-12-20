@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property bool $disable_thumbnails
  * @property bool $disable_conversion
+ * @property bool $protect_uploads Files uploaded into this folder start protected from deletion
  * @property string|null $domain_id Custom domain this folder's files and share link use; null = the default domain
  * @property string|null $share_token Secret of the share link, null while the folder isn't shared
  * @property string|null $share_token_index Blind index of the token, for lookups
@@ -33,13 +34,14 @@ class UploadFolder extends Model
     public const SHARE_TOKEN_LENGTH = 48;
 
     protected $fillable = [
-        'user_id', 'parent_id', 'name', 'disable_thumbnails', 'disable_conversion', 'domain_id',
+        'user_id', 'parent_id', 'name', 'disable_thumbnails', 'disable_conversion', 'protect_uploads', 'domain_id',
         'share_token', 'share_expires_at', 'share_lang',
     ];
 
     protected $attributes = [
         'disable_thumbnails' => false,
         'disable_conversion' => false,
+        'protect_uploads' => false,
         'share_lang' => 'en',
     ];
 
@@ -50,6 +52,7 @@ class UploadFolder extends Model
         return [
             'disable_thumbnails' => 'bool',
             'disable_conversion' => 'bool',
+            'protect_uploads' => 'bool',
             'share_token' => 'encrypted',
             'share_expires_at' => 'date',
         ];

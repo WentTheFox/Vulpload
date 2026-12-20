@@ -16,6 +16,7 @@ export interface UploadFolder {
   name: string;
   disable_thumbnails: boolean;
   disable_conversion: boolean;
+  protect_uploads: boolean;
   domain_id: string | null;
   upload_count: number;
   upload_bytes: number;
