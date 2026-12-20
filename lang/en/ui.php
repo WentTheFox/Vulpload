@@ -25,7 +25,7 @@ return [
     'apidocs-link' => 'API documentation',
     'folder-heading' => 'Folders',
     'folder-empty' => 'No folders yet — use the "New folder" button to create one.',
-    'folder-root' => 'Root',
+    'folder-root' => 'Default',
     'folder-create' => 'New folder',
     'folder-create-dialog-title' => 'Create folder',
     'folder-rename' => 'Rename',

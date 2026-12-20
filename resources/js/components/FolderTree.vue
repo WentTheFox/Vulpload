@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { House } from '@lucide/vue';
 import { computed } from 'vue';
+import { BBadge } from 'bootstrap-vue-next/components';
 import type { UploadFolder } from '../lib/types';
 import { childrenByParent, subtreeTotals } from '../lib/folders';
+import { formatBytes } from '../lib/format';
 import { t } from '../lib/i18n';
 import FolderTreeNode from './FolderTreeNode.vue';
 
-const props = defineProps<{ folders: UploadFolder[]; selectedId: string | null }>();
+const props = defineProps<{ folders: UploadFolder[]; selectedId: string | null; rootCount: number; rootBytes: number }>();
 const emit = defineEmits<{ select: [id: string | null] }>();
 
 const children = computed(() => childrenByParent(props.folders));
@@ -20,11 +22,15 @@ const totals = computed(() => subtreeTotals(props.folders));
       <li>
         <a
           href="/uploads"
-          class="list-group-item list-group-item-action"
+          class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
           :class="{ active: selectedId === null }"
           @click.prevent="emit('select', null)"
         >
-          <House :size="16" class="me-1" aria-hidden="true" />{{ t('folder-root') }}
+          <span><House :size="16" class="me-1" aria-hidden="true" />{{ t('folder-root') }}</span>
+          <span class="d-flex align-items-center gap-1">
+            <BBadge variant="secondary">{{ rootCount }}</BBadge>
+            <BBadge variant="light">{{ formatBytes(rootBytes) }}</BBadge>
+          </span>
         </a>
       </li>
       <FolderTreeNode

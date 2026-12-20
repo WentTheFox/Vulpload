@@ -61,6 +61,16 @@ class AuthTest extends TestCase
         $this->getJson('/uploads/folders')->assertUnauthorized();
     }
 
+    public function test_dashboard_tab_title_matches_the_active_navigation_item(): void
+    {
+        $user = User::create(['name' => 'U', 'email' => 'u@example.com', 'password' => 'a-long-password', 'is_admin' => true]);
+        $this->actingAs($user);
+
+        foreach (['/uploads' => 'ui.nav-uploads', '/account' => 'ui.nav-account', '/domains' => 'ui.nav-domains'] as $path => $key) {
+            $this->get($path)->assertOk()->assertSee('<title>'.e(__($key)).' · '.e(config('app.name')).'</title>', false);
+        }
+    }
+
     public function test_login_is_throttled(): void
     {
         for ($i = 0; $i < 8; $i++) {

@@ -79,6 +79,20 @@ describe('UploadsPage', () => {
     expect(fetchMock.mock.calls.some(([url]) => (url as string).includes('orderby=size+desc'))).toBe(true);
   });
 
+  it('labels the default folder and shows its size', async () => {
+    setMessages({ 'folder-root': 'Default', 'no-uploads': 'Nothing here' });
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder], root: { upload_count: 2, upload_bytes: 2048 } });
+      return respond({ status: true, uploads: [upload], total: 1, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
+    }));
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+
+    const tree = wrapper.find('.folder-tree');
+    expect(tree.text()).toContain('Default');
+    expect(tree.text()).toContain('2 kB');
+  });
+
   it('protects every file in the selected folder', async () => {
     setMessages({
       'folder-root': 'Root', 'no-uploads': 'Nothing here', 'folder-protect-all': 'Protect all',

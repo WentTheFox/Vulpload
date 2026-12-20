@@ -4,7 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Vulpload · {{ config('app.name') }}</title>
+    @php
+        $path = request()->path();
+        $navTitle = str_starts_with($path, 'account') ? __('ui.nav-account') : (str_starts_with($path, 'domains') ? __('ui.nav-domains') : __('ui.nav-uploads'));
+    @endphp
+    <title>{{ $navTitle }} · {{ config('app.name') }}</title>
     @vite(['resources/js/app.ts'])
 </head>
 <body>

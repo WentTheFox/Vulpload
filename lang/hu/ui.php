@@ -25,7 +25,7 @@ return [
     'apidocs-link' => 'API-dokumentáció',
     'folder-heading' => 'Mappák',
     'folder-empty' => 'Még nincsenek mappák — az „Új mappa” gombbal hozhatsz létre egyet.',
-    'folder-root' => 'Gyökér',
+    'folder-root' => 'Alapértelmezett',
     'folder-create' => 'Új mappa',
     'folder-create-dialog-title' => 'Mappa létrehozása',
     'folder-rename' => 'Átnevezés',

@@ -403,8 +403,16 @@ class UploadFoldersTest extends TestCase
         $makeUpload($folder, 1000);
         $makeUpload($folder, 2000);
         $makeUpload($sub, 5000);
+        Upload::create([
+            'uploaded_by' => $user->id, 'folder_id' => null, 'orig_filename' => 'root.png', 'filename' => Str::random(10),
+            'delete_key' => Str::random(24), 'extension' => 'png', 'mimetype' => 'image/png', 'size' => 7000,
+            'additional_size' => 0, 'uploaded_at' => now(), 'domain_id' => $this->uploadDomain()->id,
+        ]);
 
-        $folders = collect($this->actingAs($user)->getJson('/uploads/folders')->assertOk()->json('folders'))->keyBy('id');
+        $data = $this->actingAs($user)->getJson('/uploads/folders')->assertOk()->json();
+        $this->assertSame(1, $data['root']['upload_count']);
+        $this->assertSame(7000, $data['root']['upload_bytes']);
+        $folders = collect($data['folders'])->keyBy('id');
 
         $this->assertSame(2, $folders[$folder->id]['upload_count']);
         $this->assertSame(3000, $folders[$folder->id]['upload_bytes']);

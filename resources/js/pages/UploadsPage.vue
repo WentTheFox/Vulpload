@@ -17,6 +17,7 @@ import UploadGrid from '../components/UploadGrid.vue';
 const props = defineProps<{ boot: BootData }>();
 
 const folders = ref<UploadFolder[]>([]);
+const rootStats = ref({ upload_count: 0, upload_bytes: 0 });
 const listing = ref<UploadListing | null>(null);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
@@ -43,7 +44,9 @@ const currentFolder = computed(() => folders.value.find((f) => f.id === folderId
 const selected = ref<Set<string>>(new Set());
 
 async function loadFolders() {
-  folders.value = (await get<{ folders: UploadFolder[] }>('/uploads/folders')).folders;
+  const data = await get<{ folders: UploadFolder[]; root?: { upload_count: number; upload_bytes: number } }>('/uploads/folders');
+  folders.value = data.folders;
+  rootStats.value = data.root ?? { upload_count: 0, upload_bytes: 0 };
   if (folderId.value && !currentFolder.value) folderId.value = null;
 }
 
@@ -374,7 +377,7 @@ onBeforeUnmount(() => {
     <h3 class="h5">{{ t('folder-heading') }}</h3>
     <div class="row mb-4">
       <div class="col-lg-4 mb-3">
-        <FolderTree :folders="folders" :selected-id="folderId" @select="selectFolder" />
+        <FolderTree :folders="folders" :selected-id="folderId" :root-count="rootStats.upload_count" :root-bytes="rootStats.upload_bytes" @select="selectFolder" />
         <div class="d-grid mt-2">
           <BButton size="sm" variant="success" @click="openNameModal('create')"><FolderPlus :size="14" class="me-1" aria-hidden="true" />{{ t('folder-create') }}</BButton>
         </div>

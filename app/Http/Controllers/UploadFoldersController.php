@@ -74,19 +74,27 @@ class UploadFoldersController extends Controller
         $user = $this->user();
         $folders = $user->uploadFolders()->with('uploadKey')->get();
 
-        // One grouped query instead of two per folder: count and size of the files directly in each folder
-        $stats = $user->uploads()->whereNotNull('folder_id')
+        // One grouped query instead of per-folder queries: count and size of the files in each folder and in the root
+        $rows = $user->uploads()
             ->selectRaw('folder_id, COUNT(*) as upload_count, COALESCE(SUM(size), 0) as upload_bytes')
-            ->groupBy('folder_id')->get()->keyBy('folder_id');
+            ->groupBy('folder_id')->get();
+        $stats = $rows->filter(fn ($row) => $row->folder_id !== null)->keyBy('folder_id');
+        $root = $rows->first(fn ($row) => $row->folder_id === null);
 
-        return Response::done(['folders' => $folders->map(function (UploadFolder $folder) use ($stats) {
-            $row = $stats->get($folder->id);
+        return Response::done([
+            'root' => [
+                'upload_count' => (int) ($root->upload_count ?? 0),
+                'upload_bytes' => (int) ($root->upload_bytes ?? 0),
+            ],
+            'folders' => $folders->map(function (UploadFolder $folder) use ($stats) {
+                $row = $stats->get($folder->id);
 
-            return $this->folderJson($folder, [
-                'count' => (int) ($row->upload_count ?? 0),
-                'bytes' => (int) ($row->upload_bytes ?? 0),
-            ]);
-        })->values()]);
+                return $this->folderJson($folder, [
+                    'count' => (int) ($row->upload_count ?? 0),
+                    'bytes' => (int) ($row->upload_bytes ?? 0),
+                ]);
+            })->values(),
+        ]);
     }
 
     public function store(Request $request)
