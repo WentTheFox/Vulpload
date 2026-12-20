@@ -9,6 +9,7 @@ $primary: #6181b8;
 .folder-tree .list-group-item { cursor: pointer; }
 
 .upload-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+.upload-toolbar { position: sticky; top: 0; z-index: 1020; padding: .5rem .65rem; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
 .upload-tile { position: relative; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); overflow: hidden; background: var(--bs-body-bg); }
 .upload-tile.selected { outline: 3px solid var(--bs-primary); outline-offset: -3px; }
 .upload-tile.not-selected { opacity: .55; }

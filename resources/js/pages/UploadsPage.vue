@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
     <p>
       <strong>{{ t('used-space') }}:</strong> {{ listing?.used_space }} / {{ listing?.quota }}
     </p>
-    <div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
+    <div class="upload-toolbar mb-3 d-flex align-items-center gap-2 flex-wrap">
       <strong>{{ t('sorting') }}:</strong>
       <BButtonGroup size="sm">
         <BButton
