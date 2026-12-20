@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Trash2, Upload } from '@lucide/vue';
+import { Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Shield, Trash2, Upload } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BFormSelect, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder, UploadItem, UploadListing } from '../lib/types';
@@ -226,6 +226,21 @@ function toggle(id: string) {
   selected.value = next;
 }
 
+async function protectSelected() {
+  const ids = [...selected.value];
+  if (ids.length === 0) return;
+  loadError.value = null;
+  try {
+    await post('/uploads/protect', { ids, is_protected: true });
+    if (listing.value) {
+      listing.value.uploads = listing.value.uploads.map((u) => (selected.value.has(u.id) ? { ...u, is_protected: true } : u));
+    }
+    selected.value = new Set();
+  } catch (e) {
+    loadError.value = (e as Error).message;
+  }
+}
+
 async function toggleProtect(upload: UploadItem) {
   loadError.value = null;
   try {
@@ -364,6 +379,9 @@ onBeforeUnmount(() => {
       </BButtonGroup>
       <BButton v-if="selected.size" size="sm" variant="danger" @click="askDelete((listing?.uploads ?? []).filter((u) => selected.has(u.id)))">
         {{ t('delete-selected', { count: selected.size }) }}
+      </BButton>
+      <BButton v-if="selected.size" size="sm" variant="outline-warning" @click="protectSelected">
+        <Shield :size="14" class="me-1" aria-hidden="true" />{{ t('protect-selected', { count: selected.size }) }}
       </BButton>
       <template v-if="selected.size && boot.domains.length">
         <BFormSelect v-model="moveTarget" size="sm" class="w-auto" :options="moveOptions" :aria-label="t('move-domain')" />

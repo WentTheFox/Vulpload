@@ -209,6 +209,32 @@ class UploadsController extends Controller
         return Response::done(['upload' => $this->uploadJson($upload)]);
     }
 
+    /** Protects the signed-in user's files among the given ids, or clears their protection; other people's ids are ignored. */
+    public function protectMany(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => 'bail|required|array|min:1|max:200',
+            'ids.*' => 'bail|required|uuid',
+            'is_protected' => 'bail|required|boolean',
+        ]);
+        $uploads = $this->user()->uploads()->whereIn('id', $data['ids'])->get();
+        if ($uploads->isEmpty()) {
+            return Response::fail(__('uploads.wipe-notfound'), code: 404);
+        }
+
+        $protected = (bool) $data['is_protected'];
+        $updated = 0;
+        foreach ($uploads as $upload) {
+            if ($upload->is_protected !== $protected) {
+                $upload->is_protected = $protected;
+                $upload->save();
+                $updated++;
+            }
+        }
+
+        return Response::done(['updated' => $updated]);
+    }
+
     /** Deletes the signed-in user's own files among the given ids; other people's ids and protected files are ignored. */
     public function wipe(Request $request)
     {

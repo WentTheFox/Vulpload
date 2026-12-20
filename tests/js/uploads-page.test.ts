@@ -79,6 +79,32 @@ describe('UploadsPage', () => {
     expect(fetchMock.mock.calls.some(([url]) => (url as string).includes('orderby=size+desc'))).toBe(true);
   });
 
+  it('protects the selected files in one bulk action', async () => {
+    setMessages({
+      'folder-root': 'Root', 'no-uploads': 'Nothing here', 'protect-selected': 'Protect :count selected',
+    });
+    const second = { ...upload, id: 'u2', name: 'dog.png' };
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder] });
+      if (url === '/uploads/protect' && init?.method === 'POST') return respond({ status: true, updated: 2 });
+      return respond({ status: true, uploads: [upload, second], total: 2, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+    await flushPromises();
+    await wrapper.findAll('.upload-toolbar button').find((b) => b.text().includes('Protect 2 selected'))!.trigger('click');
+    await flushPromises();
+
+    expect(fetchMock).toHaveBeenCalledWith('/uploads/protect', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ ids: ['u1', 'u2'], is_protected: true }),
+    }));
+    expect(wrapper.findAll('.upload-tile').every((t) => t.classes().includes('protected'))).toBe(true);
+    expect(wrapper.find('.upload-toolbar').text()).not.toContain('Protect 2 selected');
+  });
+
   it('keeps protected files out of selection and lets them be protected', async () => {
     setMessages({
       'folder-root': 'Root', 'no-uploads': 'Nothing here', protect: 'Protect from deletion',

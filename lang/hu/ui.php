@@ -72,6 +72,7 @@ return [
     'sort-size-desc' => 'Legnagyobb elöl',
     'no-uploads' => 'Itt még nincsenek fájlok.',
     'delete-selected' => ':count kijelölt törlése',
+    'protect-selected' => 'Kijelölt :count védése',
     'delete-files-title' => ':count fájl törlése',
     'delete-files-text' => 'Biztosan véglegesen törölni szeretnéd ezeket a fájlokat?',
     'account-heading' => 'Fiók',

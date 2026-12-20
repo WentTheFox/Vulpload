@@ -72,6 +72,7 @@ return [
     'sort-size-desc' => 'Largest first',
     'no-uploads' => 'There are no files here yet.',
     'delete-selected' => 'Delete :count selected',
+    'protect-selected' => 'Protect :count selected',
     'delete-files-title' => 'Delete :count file(s)',
     'delete-files-text' => 'Are you sure you want to permanently delete these files?',
     'account-heading' => 'Account',

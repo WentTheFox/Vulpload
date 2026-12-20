@@ -103,6 +103,35 @@ class ProtectedUploadsTest extends TestCase
         $this->assertFileDoesNotExist($storagePath);
     }
 
+    public function test_protected_files_can_be_set_and_cleared_in_bulk_for_owned_files_only(): void
+    {
+        $user = $this->makeUser();
+        $folder = $this->folder($user);
+        $one = $this->upload($user, $folder);
+        $two = $this->upload($user, $folder);
+        $other = $this->makeUser('other');
+        $foreign = $this->upload($other, $this->folder($other));
+
+        $this->actingAs($user)->postJson('/uploads/protect', [
+            'ids' => [$one->id, $two->id, $foreign->id], 'is_protected' => true,
+        ])->assertOk()->assertJsonPath('updated', 2);
+
+        $this->assertTrue($one->fresh()->is_protected);
+        $this->assertTrue($two->fresh()->is_protected);
+        $this->assertFalse($foreign->fresh()->is_protected);
+
+        $this->actingAs($user)->postJson('/uploads/protect', ['ids' => [$one->id], 'is_protected' => false])
+            ->assertOk()
+            ->assertJsonPath('updated', 1);
+        $this->assertFalse($one->fresh()->is_protected);
+        $this->assertTrue($two->fresh()->is_protected);
+
+        $this->actingAs($user)->postJson('/uploads/protect', ['ids' => [$foreign->id], 'is_protected' => true])
+            ->assertStatus(404)
+            ->assertJson(['status' => false]);
+        $this->assertFalse($foreign->fresh()->is_protected);
+    }
+
     public function test_the_delete_url_refuses_protected_files_until_the_flag_is_cleared(): void
     {
         $user = $this->makeUser();
