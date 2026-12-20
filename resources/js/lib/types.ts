@@ -1,4 +1,5 @@
 export interface BootData {
+  app_name: string;
   user: { name: string; email: string; lang: string; is_admin: boolean };
   root_key: string | null;
   max_file_bytes: number;

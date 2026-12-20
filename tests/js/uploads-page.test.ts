@@ -6,6 +6,7 @@ import { setMessages } from '../../resources/js/lib/i18n';
 import type { BootData } from '../../resources/js/lib/types';
 
 const boot: BootData = {
+  app_name: 'Vulpload',
   user: { name: 'Me', email: 'me@example.com', lang: 'en', is_admin: true },
   root_key: 'secret-root-key', max_file_bytes: 1048576, default_domain: 'example.test', domains: [{ id: 'd1', host: 'example.org', misconfigured: false }],
   languages: { en: 'English', hu: 'Magyar' }, api_docs_url: '/docs/api', locale: 'en', messages: {},
@@ -27,7 +28,7 @@ function respond(body: unknown) {
 
 describe('UploadsPage', () => {
   beforeEach(() => {
-    setMessages({ 'folder-root': 'Root', 'no-uploads': 'Nothing here' });
+    setMessages({ 'folder-root': 'Root', 'no-uploads': 'Nothing here', 'nav-uploads': 'Uploads' });
     vi.stubGlobal('fetch', vi.fn((url: string) => {
       if (url.startsWith('/uploads/folders')) return respond({ status: true, folders: [folder] });
       return respond({ status: true, uploads: [upload], total: 1, page: 1, last_page: 1, orderby: 'uploaded_at desc', used_space: '1 kB', quota: '500 MB' });
@@ -36,6 +37,7 @@ describe('UploadsPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     window.history.replaceState(null, '', '/uploads');
+    document.title = '';
   });
 
   it('shows the folders, the files and the (hidden) root key', async () => {
@@ -58,6 +60,21 @@ describe('UploadsPage', () => {
     const urls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as string);
     expect(urls.some((u) => u.startsWith('/uploads/list') && u.includes('folder=f1'))).toBe(true);
     expect(wrapper.text()).toContain('folder-settings'); // the key itself, as no messages were loaded
+    expect(document.title).toBe('Holiday · Uploads · Vulpload');
+  });
+
+  it('uses the plain uploads title for the Default folder', async () => {
+    const wrapper = mount(UploadsPage, { props: { boot }, global: { plugins: [createBootstrap()] } });
+    await flushPromises();
+    expect(document.title).toBe('Uploads · Vulpload');
+
+    await wrapper.findAll('.folder-tree a').find((a) => a.text().includes('Holiday'))!.trigger('click');
+    await flushPromises();
+    expect(document.title).toBe('Holiday · Uploads · Vulpload');
+
+    await wrapper.findAll('.folder-tree a')[0].trigger('click');
+    await flushPromises();
+    expect(document.title).toBe('Uploads · Vulpload');
   });
 
   it('restores and persists the sorting in the URL query params', async () => {

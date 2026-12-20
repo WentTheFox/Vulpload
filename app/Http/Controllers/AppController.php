@@ -16,6 +16,7 @@ class AppController extends Controller
         $user = Auth::user();
 
         return view('app', ['boot' => [
+            'app_name' => config('app.name'),
             'user' => ['name' => $user->name, 'email' => $user->email, 'lang' => $user->lang, 'is_admin' => $user->is_admin],
             'root_key' => $user->rootImageUploadKey()->value('upload_key'),
             'max_file_bytes' => UploadStorage::maxFileBytes(),

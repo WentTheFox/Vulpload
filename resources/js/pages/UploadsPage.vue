@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Eraser, Eye, EyeOff, FolderPlus, Pencil, RefreshCw, Shield, ShieldCheck, Trash2, Upload } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
 import { BAlert, BBadge, BButton, BButtonGroup, BFormInput, BFormSelect, BInputGroup, BPagination } from 'bootstrap-vue-next/components';
 import type { BootData, UploadFolder, UploadItem, UploadListing } from '../lib/types';
 import { ApiError, del, get, post, put } from '../lib/api';
@@ -42,6 +42,12 @@ const confirmRegenRoot = ref(false);
 
 const currentFolder = computed(() => folders.value.find((f) => f.id === folderId.value) ?? null);
 const selected = ref<Set<string>>(new Set());
+
+watchEffect(() => {
+  const nav = t('nav-uploads');
+  const folder = currentFolder.value;
+  document.title = `${folder ? `${folder.name} · ` : ''}${nav} · ${props.boot.app_name}`;
+});
 
 async function loadFolders() {
   const data = await get<{ folders: UploadFolder[]; root?: { upload_count: number; upload_bytes: number } }>('/uploads/folders');
